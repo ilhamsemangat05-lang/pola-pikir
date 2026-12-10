@@ -1,0 +1,1163 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pemetaan Profil Pola Pikir Guru SD</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            teal: {
+              50: '#f0fdfa',
+              100: '#ccfbf1',
+              200: '#99f6e4',
+              600: '#0d9488',
+              700: '#0f766e',
+              800: '#115e59',
+              900: '#134e4a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background-color: #f8fafc;
+      color: #1e293b;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Animasi transisi halus */
+    .fade-in {
+      animation: fadeIn 0.35s ease-out forwards;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Sorotan untuk butir yang belum diisi saat validasi */
+    .unanswered-pulse {
+      animation: pulseBorder 1.4s ease-in-out 2;
+      border-color: #f43f5e !important;
+      box-shadow: 0 0 0 4px rgba(244, 63, 94, 0.14);
+    }
+
+    @keyframes pulseBorder {
+      0%, 100% {
+        box-shadow: 0 0 0 4px rgba(244, 63, 94, 0.16);
+      }
+      50% {
+        box-shadow: 0 0 0 8px rgba(244, 63, 94, 0.06);
+      }
+    }
+
+    /* Pengaturan khusus saat mencetak / simpan sebagai PDF */
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        font-size: 11pt;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only {
+        display: block !important;
+      }
+      .print-card {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      .print-container {
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      textarea {
+        border: 1px solid #cbd5e1 !important;
+        background: #ffffff !important;
+        resize: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-teal-100 selection:text-teal-900">
+
+  <!-- Toast / Kotak Pesan Notifikasi (Pengganti alert) -->
+  <div id="toast-container" class="no-print fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none transition-all duration-300 opacity-0 -translate-y-4">
+    <div id="toast-box" class="pointer-events-auto flex items-start gap-3 rounded-2xl bg-slate-900 text-white px-4 py-3.5 shadow-xl border border-slate-700">
+      <div id="toast-icon" class="mt-0.5 shrink-0 text-amber-400">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+        </svg>
+      </div>
+      <div class="flex-1 text-sm leading-relaxed" id="toast-message">Pesan notifikasi</div>
+      <button type="button" onclick="hideToast()" class="text-slate-400 hover:text-white p-1 rounded-lg" aria-label="Tutup pesan">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Header Utama -->
+  <header class="no-print bg-gradient-to-br from-teal-900 via-teal-800 to-emerald-800 text-white shadow-md">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <span class="inline-flex items-center gap-2 rounded-full bg-white/15 backdrop-blur-sm px-3.5 py-1 text-xs font-semibold tracking-wide text-teal-50 border border-white/20">
+          <svg class="w-3.5 h-3.5 text-amber-300" fill="currentColor" viewBox="0 0 20 20">
+            <path d="M10.394 2.08a1 1 0 00-.788 0l-7 3a1 1 0 000 1.84L5.25 8.051a.999.999 0 01.356-.257l4-1.714a1 1 0 11.788 1.838L7.667 9.088l1.94.831a1 1 0 00.787 0l7-3a1 1 0 000-1.838l-7-3zM3.31 9.397L5 10.12v4.102a8.969 8.969 0 00-1.05-.174 1 1 0 01-.89-.89 11.115 11.115 0 01.25-3.762zM9.3 16.573A9.026 9.026 0 007 14.935v-3.957l1.818.78a3 3 0 002.364 0l5.508-2.361a11.026 11.026 0 01.25 3.762 1 1 0 01-.89.89 8.968 8.968 0 00-5.35 2.524 1 1 0 01-1.4 0zM6 18a1 1 0 001-1v-2.065a8.935 8.935 0 00-2-.712V17a1 1 0 001 1z"/>
+          </svg>
+          Pelatihan Peningkatan Kompetensi Guru SD
+        </span>
+
+        <!-- Tombol Mode Fasilitator / Demo Cepat -->
+        <button type="button" id="btn-demo-fill" onclick="fillDemoAnswers()" class="inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 active:scale-[0.98] transition px-3 py-1.5 text-xs font-medium text-teal-50 border border-white/20" title="Isi otomatis contoh jawaban untuk simulasi narasumber/fasilitator">
+          <svg class="w-3.5 h-3.5 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          Isi Contoh Jawaban (Demo)
+        </button>
+      </div>
+
+      <h1 class="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+        Pemetaan Profil Pola Pikir Guru SD
+      </h1>
+      <p class="mt-2 text-sm sm:text-base text-teal-100 max-w-2xl leading-relaxed">
+        Instrumen diagnostik refleksi diri 20 butir untuk memetakan kecenderungan pola pikir bertumbuh (<em>growth mindset</em>) dan implikasinya dalam pembelajaran di Sekolah Dasar.
+      </p>
+    </div>
+  </header>
+
+  <!-- Sticky Progress Bar (Hanya tampil saat mode kuesioner) -->
+  <div id="sticky-progress" class="no-print sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-sm transition-all">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 py-3">
+      <div class="flex items-center justify-between gap-4 text-xs sm:text-sm font-medium mb-1.5">
+        <span class="text-slate-700 flex items-center gap-1.5">
+          <span class="inline-block w-2 h-2 rounded-full bg-teal-600"></span>
+          Progres Pengisian: <strong id="progress-text" class="text-teal-800">Terjawab 0 dari 20 pernyataan</strong>
+        </span>
+        <span id="progress-percent" class="font-bold text-teal-700">0%</span>
+      </div>
+      <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+        <div id="progress-bar" class="h-full bg-gradient-to-r from-teal-600 to-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Konten Utama -->
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 print-container">
+
+    <!-- ========================================================= -->
+    <!-- TAMPILAN 1: IDENTITAS & FORMULIR 20 BUTIR                 -->
+    <!-- ========================================================= -->
+    <div id="view-form" class="space-y-6 fade-in">
+
+      <!-- Kartu Petunjuk & Identitas Peserta -->
+      <section class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+        <!-- Banner Petunjuk Ramah -->
+        <div class="bg-teal-50/80 border-b border-teal-100 px-5 sm:px-6 py-4">
+          <div class="flex items-start gap-3">
+            <div class="p-2 rounded-xl bg-teal-600 text-white shrink-0 mt-0.5">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
+              </svg>
+            </div>
+            <div>
+              <h2 class="font-display font-bold text-slate-900 text-base">Petunjuk Pengisian Reflektif</h2>
+              <ul class="mt-1.5 text-sm text-slate-700 space-y-1 list-disc list-inside">
+                <li>Alokasi waktu pengisian sekitar <strong>15–20 menit</strong> (20 pernyataan singkat).</li>
+                <li><strong>Tidak ada jawaban benar atau salah</strong>, serta tidak memengaruhi penilaian kinerja.</li>
+                <li>Jawablah secara spontan dan jujur sesuai keyakinan serta kebiasaan Anda mengajar di SD.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Form Identitas Peserta (Opsional / Singkat) -->
+        <div class="p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-display font-bold text-slate-800 text-base">Identitas Peserta Pelatihan</h3>
+            <span class="text-xs font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">Opsional / Singkat</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label for="input-nama" class="block text-xs font-semibold text-slate-700 mb-1.5">Nama Lengkap Guru</label>
+              <input type="text" id="input-nama" placeholder="Contoh: Siti Aminah, S.Pd." class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 transition" />
+            </div>
+            <div>
+              <label for="input-sekolah" class="block text-xs font-semibold text-slate-700 mb-1.5">Asal Sekolah (SD)</label>
+              <input type="text" id="input-sekolah" placeholder="Contoh: SDN 01 Nusantara" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 transition" />
+            </div>
+            <div>
+              <label for="input-kelas" class="block text-xs font-semibold text-slate-700 mb-1.5">Kelas / Mapel Diampu</label>
+              <input type="text" id="input-kelas" placeholder="Contoh: Guru Kelas IV / PJOK" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 transition" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Daftar 20 Pernyataan Interaktif -->
+      <section aria-label="Daftar 20 Pernyataan Pola Pikir" class="space-y-4" id="questions-container">
+        <!-- Kartu soal dirender dinamis oleh JavaScript -->
+      </section>
+
+      <!-- Tombol Aksi Bawah Formulir -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div class="text-center sm:text-left">
+          <p class="text-sm font-semibold text-slate-800" id="bottom-status-text">Lengkapi seluruh 20 pernyataan untuk melihat profil pola pikir Anda.</p>
+          <p class="text-xs text-slate-500 mt-0.5">Skor dan analisis dimensi akan langsung ditampilkan secara otomatis.</p>
+        </div>
+        <div class="flex items-center gap-3 w-full sm:w-auto">
+          <button type="button" onclick="resetFormOnly()" class="w-1/3 sm:w-auto rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm px-4 py-3 transition">
+            Reset
+          </button>
+          <button type="button" onclick="handleSubmit()" class="w-2/3 sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white font-bold text-sm px-6 py-3 shadow-md shadow-teal-700/20 transition">
+            <span>Lihat Hasil Pemetaan</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- TAMPILAN 2: HASIL PEMETAAN, GRAFIK DIMENSI & REFLEKSI     -->
+    <!-- ========================================================= -->
+    <div id="view-result" class="hidden space-y-6 fade-in">
+
+      <!-- Kop Cetak (Hanya muncul saat Print / PDF) -->
+      <div class="hidden print-only border-b-2 border-teal-700 pb-3 mb-4">
+        <p class="text-xs font-bold uppercase tracking-wider text-teal-700">Pelatihan Peningkatan Kompetensi Guru Sekolah Dasar</p>
+        <h1 class="text-xl font-bold text-slate-900">Laporan Hasil Pemetaan Profil Pola Pikir Guru SD</h1>
+      </div>
+
+      <!-- Bar Navigasi Atas Hasil -->
+      <div class="no-print flex flex-wrap items-center justify-between gap-3">
+        <button type="button" onclick="backToEdit()" class="inline-flex items-center gap-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-sm px-4 py-2.5 shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+          </svg>
+          Ubah Jawaban
+        </button>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button type="button" onclick="window.print()" class="inline-flex items-center gap-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-sm px-4 py-2.5 shadow-sm transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5zm-3 0h.008v.008H15V10.5z" />
+            </svg>
+            Cetak / Simpan Hasil (PDF)
+          </button>
+          <button type="button" onclick="startNewParticipant()" class="inline-flex items-center gap-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-semibold text-sm px-4 py-2.5 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+            </svg>
+            Isi Ulang / Peserta Berikutnya
+          </button>
+        </div>
+      </div>
+
+      <!-- Kartu Utama Hasil & Identitas -->
+      <section class="print-card bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <!-- Bar Identitas Peserta -->
+        <div class="bg-slate-50 border-b border-slate-200 px-5 sm:px-7 py-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+          <div class="space-y-0.5">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Profil Peserta</p>
+            <p class="font-bold text-slate-900 text-base" id="res-nama">Peserta Pelatihan Guru SD</p>
+            <p class="text-slate-600 text-xs sm:text-sm" id="res-meta">Sekolah Dasar • Guru Kelas / Mata Pelajaran</p>
+          </div>
+          <div class="text-left sm:text-right">
+            <p class="text-xs text-slate-500">Tanggal Pemetaan</p>
+            <p class="font-semibold text-slate-700 text-xs sm:text-sm" id="res-tanggal">-</p>
+          </div>
+        </div>
+
+        <!-- Ringkasan Skor & Badge Kategori -->
+        <div class="p-5 sm:p-7">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+            <!-- Skor Gauge / Kartu Skor -->
+            <div id="res-score-box" class="md:col-span-4 rounded-2xl p-5 text-center border flex flex-col items-center justify-center">
+              <span class="text-xs font-bold uppercase tracking-wider opacity-80">Skor Total Pola Pikir</span>
+              <div class="my-2 flex items-baseline justify-center gap-1">
+                <span id="res-total-score" class="font-display text-5xl font-extrabold tracking-tight">0</span>
+                <span class="text-lg font-semibold opacity-75">/ 80</span>
+              </div>
+              <!-- Visual Bar Skala 20 - 80 -->
+              <div class="w-full max-w-[200px] mt-2">
+                <div class="w-full h-2.5 bg-black/10 rounded-full overflow-hidden">
+                  <div id="res-score-bar" class="h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+                <div class="flex justify-between text-[10px] font-semibold opacity-70 mt-1">
+                  <span>20 (Fixed)</span>
+                  <span>50</span>
+                  <span>80 (Growth)</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Penjelasan Kategori Profil -->
+            <div class="md:col-span-8 space-y-3">
+              <div>
+                <span id="res-badge" class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold tracking-wide">
+                  Kategori Profil
+                </span>
+                <h2 id="res-category-title" class="font-display text-xl sm:text-2xl font-extrabold text-slate-900 mt-2">
+                  Judul Kategori
+                </h2>
+                <p id="res-category-subtitle" class="text-xs font-semibold text-slate-500">
+                  Subjudul Kategori
+                </p>
+              </div>
+              <p id="res-category-desc" class="text-sm sm:text-base text-slate-700 leading-relaxed">
+                Deskripsi makna profil akan tampil di sini.
+              </p>
+            </div>
+          </div>
+
+          <!-- Rincian Sub-Skor Growth vs Fixed -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-6 pt-5 border-t border-slate-100">
+            <div class="rounded-xl bg-teal-50/70 border border-teal-100 px-4 py-3 flex items-center justify-between">
+              <div>
+                <p class="text-xs font-semibold text-teal-900">Skor 10 Butir Arah Bertumbuh (<em>Growth</em>)</p>
+                <p class="text-[11px] text-teal-700">Butir 2, 3, 5, 6, 9, 10, 13, 15, 18, 19</p>
+              </div>
+              <span class="font-display text-lg font-extrabold text-teal-800"><span id="res-growth-sub">0</span> <span class="text-xs font-medium text-teal-600">/ 40</span></span>
+            </div>
+            <div class="rounded-xl bg-indigo-50/70 border border-indigo-100 px-4 py-3 flex items-center justify-between">
+              <div>
+                <p class="text-xs font-semibold text-indigo-900">Skor 10 Butir Resistensi Pola Tetap (<em>Reversed</em>)</p>
+                <p class="text-[11px] text-indigo-700">Butir 1, 4, 7, 8, 11, 12, 14, 16, 17, 20</p>
+              </div>
+              <span class="font-display text-lg font-extrabold text-indigo-800"><span id="res-fixed-sub">0</span> <span class="text-xs font-medium text-indigo-600">/ 40</span></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Kartu Analisis 4 Sub-Dimensi / Klaster Perilaku Guru SD -->
+      <section class="print-card bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-7 space-y-5">
+        <div>
+          <h3 class="font-display text-lg font-bold text-slate-900">Analisis 4 Dimensi Pola Pikir Guru SD</h3>
+          <p class="text-xs sm:text-sm text-slate-600 mt-1">
+            Pemetaan kecenderungan berdasarkan klaster keyakinan dan perilaku pedagogis (skala rata-rata <strong>1,00 – 4,00</strong>).
+          </p>
+        </div>
+
+        <!-- Bar Chart Visual 4 Dimensi -->
+        <div id="dimensions-container" class="space-y-4">
+          <!-- Dirender dinamis oleh JavaScript -->
+        </div>
+
+        <!-- Sorotan Area Kekuatan & Area Refleksi -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3">
+          <div class="rounded-2xl bg-emerald-50/80 border border-emerald-200/80 p-4">
+            <div class="flex items-center gap-2 text-emerald-800 font-bold text-sm mb-1.5">
+              <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clip-rule="evenodd" />
+              </svg>
+              <span>Area Kekuatan Utama</span>
+            </div>
+            <p id="res-strength-title" class="font-semibold text-slate-900 text-sm mb-1">-</p>
+            <p id="res-strength-desc" class="text-xs text-slate-700 leading-relaxed">-</p>
+          </div>
+
+          <div class="rounded-2xl bg-amber-50/80 border border-amber-200/80 p-4">
+            <div class="flex items-center gap-2 text-amber-800 font-bold text-sm mb-1.5">
+              <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a.75.75 0 000 1.5h.253a.25.25 0 01.244.304l-.459 2.066A1.75 1.75 0 0010.747 15H11a.75.75 0 000-1.5h-.253a.25.25 0 01-.244-.304l.459-2.066A1.75 1.75 0 009.253 9H9z" clip-rule="evenodd" />
+              </svg>
+              <span>Area yang Perlu Direfleksikan</span>
+            </div>
+            <p id="res-growth-area-title" class="font-semibold text-slate-900 text-sm mb-1">-</p>
+            <p id="res-growth-area-desc" class="text-xs text-slate-700 leading-relaxed">-</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Kartu Rekomendasi Tindak Lanjut Praktis di Kelas SD -->
+      <section class="print-card bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-7 space-y-4">
+        <div class="flex items-center gap-2.5">
+          <div class="p-2 rounded-xl bg-teal-100 text-teal-800">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 18v-5.25m0 0a6.01 6.01 0 001.5-.189m-1.5.189a6.01 6.01 0 01-1.5-.189m3.75 7.478a12.06 12.06 0 01-4.5 0m3.75 2.383a14.406 14.406 0 01-3 0M14.25 18v-.192c0-.983.658-1.823 1.508-2.316a7.5 7.5 0 10-7.517 0c.85.493 1.509 1.333 1.509 2.316V18" />
+            </svg>
+          </div>
+          <div>
+            <h3 class="font-display text-lg font-bold text-slate-900">Rekomendasi Tindak Lanjut Praktis di Kelas SD</h3>
+            <p class="text-xs text-slate-500">Langkah konkret yang dapat diterapkan dalam pembelajaran sehari-hari</p>
+          </div>
+        </div>
+
+        <ul id="res-recommendations" class="space-y-2.5 text-sm text-slate-700">
+          <!-- Dirender dinamis oleh JavaScript -->
+        </ul>
+      </section>
+
+      <!-- Kartu Pertanyaan Refleksi Pribadi Interaktif -->
+      <section class="print-card bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-7 space-y-4">
+        <div>
+          <h3 class="font-display text-lg font-bold text-slate-900">Catatan Refleksi Pribadi Guru</h3>
+          <p class="text-xs sm:text-sm text-slate-600 mt-1">
+            Tuliskan catatan refleksi singkat Anda sebelum berdiskusi kelompok atau mencetak hasil pemetaan ini.
+          </p>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <label for="reflection-1" class="block text-sm font-semibold text-slate-800 mb-1.5">
+              1. Butir pernyataan atau situasi di kelas SD mana yang paling membuat Anda berhenti sejenak dan berpikir ulang?
+            </label>
+            <textarea id="reflection-1" rows="2" placeholder="Tuliskan refleksi singkat Anda di sini..." class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 transition"></textarea>
+          </div>
+
+          <div>
+            <label for="reflection-2" class="block text-sm font-semibold text-slate-800 mb-1.5">
+              2. Satu kebiasaan mengajar atau cara memberi umpan balik kepada murid SD yang ingin saya perkuat setelah pelatihan ini:
+            </label>
+            <textarea id="reflection-2" rows="2" placeholder="Contoh: Memberi pujian pada strategi dan ketekunan murid saat mengerjakan soal cerita matematika..." class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 transition"></textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bagian Rincian Jawaban (Bisa Buka/Tutup) -->
+      <section class="no-print bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <button type="button" onclick="toggleAnswerBreakdown()" class="w-full px-5 sm:px-7 py-4 flex items-center justify-between text-left hover:bg-slate-50 transition">
+          <div class="flex items-center gap-2.5">
+            <svg class="w-5 h-5 text-teal-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zM3.75 12h.007v.008H3.75V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm-.375 5.25h.007v.008H3.75v-.008zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+            </svg>
+            <span class="font-display font-bold text-slate-800 text-base">Lihat Rincian Jawaban &amp; Skor per Butir (20 Soal)</span>
+          </div>
+          <svg id="breakdown-chevron" class="w-5 h-5 text-slate-500 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+          </svg>
+        </button>
+
+        <div id="breakdown-panel" class="hidden border-t border-slate-200 p-5 sm:p-7">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                  <th class="py-2.5 px-3 font-bold w-12 text-center">No</th>
+                  <th class="py-2.5 px-3 font-bold">Pernyataan</th>
+                  <th class="py-2.5 px-3 font-bold w-24 text-center">Arah Butir</th>
+                  <th class="py-2.5 px-3 font-bold w-36">Jawaban Anda</th>
+                  <th class="py-2.5 px-3 font-bold w-16 text-center">Skor</th>
+                </tr>
+              </thead>
+              <tbody id="breakdown-tbody" class="divide-y divide-slate-100">
+                <!-- Dirender dinamis oleh JavaScript -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="no-print border-t border-slate-200 bg-white mt-12">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <p>Instrumen Pemetaan Profil Pola Pikir Guru Sekolah Dasar • Pelatihan Peningkatan Kompetensi Guru</p>
+      <p>Data diproses secara lokal di perangkat Anda (privat &amp; aman).</p>
+    </div>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // DATA INSTRUMEN 20 BUTIR PERNYATAAN GURU SD
+    // type: 'growth' -> SS=4, S=3, TS=2, STS=1
+    // type: 'fixed'  -> SS=1, S=2, TS=3, STS=4
+    // =========================================================================
+    const QUESTIONS = [
+      {
+        id: 1,
+        text: "Kemampuan dasar seseorang adalah sesuatu yang sudah melekat dan tidak banyak dapat diubah lagi.",
+        type: "fixed",
+        dimension: "kelenturan"
+      },
+      {
+        id: 2,
+        text: "Seberapapun tingkat kemampuan saya saat ini, saya tetap bisa mengembangkannya meskipun bertahap.",
+        type: "growth",
+        dimension: "kelenturan"
+      },
+      {
+        id: 3,
+        text: "Saya akan selalu memiliki ruang untuk meningkatkan kompetensi mengajar saya.",
+        type: "growth",
+        dimension: "kelenturan"
+      },
+      {
+        id: 4,
+        text: "Sebagai pribadi yang unik, karakter dan kemampuan dasar saya sudah terbentuk sehingga sulit diubah.",
+        type: "fixed",
+        dimension: "kelenturan"
+      },
+      {
+        id: 5,
+        text: "Saya akan selalu dapat mengubah diri saya menjadi lebih baik.",
+        type: "growth",
+        dimension: "kelenturan"
+      },
+      {
+        id: 6,
+        text: "Kemampuan dalam bidang seni dan musik dapat dipelajari oleh setiap anak maupun guru melalui latihan.",
+        type: "growth",
+        dimension: "bakat"
+      },
+      {
+        id: 7,
+        text: "Hanya sedikit orang yang benar-benar mahir berolahraga karena bakat itu harus dibawa sejak lahir.",
+        type: "fixed",
+        dimension: "bakat"
+      },
+      {
+        id: 8,
+        text: "Matematika lebih mudah dikuasai oleh kelompok anak tertentu saja, sedangkan sebagian anak memang sulit memahaminya.",
+        type: "fixed",
+        dimension: "bakat"
+      },
+      {
+        id: 9,
+        text: "Semakin tekun saya melatih suatu keterampilan, semakin mahir saya dalam hal tersebut.",
+        type: "growth",
+        dimension: "ketekunan"
+      },
+      {
+        id: 10,
+        text: "Apa pun kondisi atau kebiasaan belajar saya saat ini, saya tetap dapat mengubahnya.",
+        type: "growth",
+        dimension: "kelenturan"
+      },
+      {
+        id: 11,
+        text: "Mencoba pendekatan atau teknologi pembelajaran baru yang terasa rumit membuat saya cenderung ingin menghindarinya.",
+        type: "fixed",
+        dimension: "ketekunan"
+      },
+      {
+        id: 12,
+        text: "Sebagian murid memang terlahir pintar dan penurut, sementara sebagian lainnya tidak; hal itu sulit berubah.",
+        type: "fixed",
+        dimension: "kelenturan"
+      },
+      {
+        id: 13,
+        text: "Saya menghargai kritik dan saran dari rekan sejawat, kepala sekolah, maupun murid untuk memperbaiki pembelajaran saya.",
+        type: "growth",
+        dimension: "kritik"
+      },
+      {
+        id: 14,
+        text: "Saya merasa kurang nyaman apabila praktik mengajar saya dikritik atau diberi masukan oleh orang lain.",
+        type: "fixed",
+        dimension: "kritik"
+      },
+      {
+        id: 15,
+        text: "Setiap murid tanpa hambatan kognitif memiliki potensi untuk berkembang dalam belajar jika didampingi dengan strategi yang tepat.",
+        type: "growth",
+        dimension: "kelenturan"
+      },
+      {
+        id: 16,
+        text: "Saya bisa mempelajari metode mengajar yang baru, tetapi kapasitas dasar saya tetap tidak bisa berubah.",
+        type: "fixed",
+        dimension: "kelenturan"
+      },
+      {
+        id: 17,
+        text: "Saya bisa melakukan tugas dengan cara berbeda, namun kemampuan inti saya sebenarnya tidak banyak berubah.",
+        type: "fixed",
+        dimension: "kelenturan"
+      },
+      {
+        id: 18,
+        text: "Pada dasarnya setiap orang bisa bertumbuh menjadi lebih baik, meskipun terkadang melakukan kekeliruan.",
+        type: "growth",
+        dimension: "kelenturan"
+      },
+      {
+        id: 19,
+        text: "Dorongan utama saya menjalani profesi guru adalah keinginan untuk terus belajar hal-hal baru.",
+        type: "growth",
+        dimension: "ketekunan"
+      },
+      {
+        id: 20,
+        text: "Orang yang benar-benar cerdas tidak perlu bekerja keras untuk menguasai sesuatu.",
+        type: "fixed",
+        dimension: "ketekunan"
+      }
+    ];
+
+    // 4 Opsi Jawaban Standar
+    const OPTIONS = [
+      { key: "SS", label: "Sangat Setuju" },
+      { key: "S",  label: "Setuju" },
+      { key: "TS", label: "Tidak Setuju" },
+      { key: "STS", label: "Sangat Tidak Setuju" }
+    ];
+
+    // Definisi 4 Sub-Dimensi Perilaku Guru SD
+    const DIMENSIONS = [
+      {
+        key: "kelenturan",
+        name: "Keyakinan pada Kelenturan Diri & Potensi Murid",
+        items: [1, 2, 3, 4, 5, 10, 12, 15, 16, 17, 18],
+        strengthText: "Anda memiliki keyakinan kuat bahwa kapasitas diri sebagai pendidik maupun potensi akademik-karakter murid SD bersifat dinamis dan dapat bertumbuh melalui pendampingan yang tepat.",
+        growthText: "Perlu refleksi lebih dalam mengenai bagaimana keyakinan terhadap 'kapasitas bawaan' memengaruhi ekspektasi kita saat mendampingi murid SD yang membutuhkan waktu belajar lebih lama."
+      },
+      {
+        key: "bakat",
+        name: "Pandangan tentang Bakat Bawaan vs Latihan",
+        items: [6, 7, 8],
+        strengthText: "Anda memandang penguasaan bidang seperti numerasi/matematika, seni, maupun olahraga di SD sebagai hasil proses latihan terstruktur, bukan hak istimewa bakat sejak lahir.",
+        growthText: "Waspadai bias 'bakat bawaan' pada mata pelajaran tertentu (seperti matematika atau seni) agar murid SD tidak merasa dirinya 'memang tidak berbakat' sejak usia dini."
+      },
+      {
+        key: "ketekunan",
+        name: "Ketekunan & Sikap terhadap Tantangan Baru",
+        items: [9, 11, 19, 20],
+        strengthText: "Anda menghargai proses kerja keras, memiliki dorongan belajar berkelanjutan, dan siap mencoba inovasi atau teknologi pembelajaran baru meski terasa menantang di awal.",
+        growthText: "Saat menghadapi perangkat ajar atau metode baru yang terasa rumit, cobalah memecahnya menjadi langkah kecil agar rasa canggung tidak berubah menjadi penghindaran."
+      },
+      {
+        key: "kritik",
+        name: "Keterbukaan terhadap Kritik & Umpan Balik",
+        items: [13, 14],
+        strengthText: "Anda terbuka dan menghargai masukan dari rekan sejawat, kepala sekolah, maupun refleksi murid sebagai bahan bakar perbaikan kualitas pembelajaran di kelas.",
+        growthText: "Menerima kritik terhadap praktik mengajar memang tidak selalu mudah; membiasakan dialog sejawat yang aman dapat membantu memandang saran sebagai dukungan profesional."
+      }
+    ];
+
+    // State jawaban peserta: { [questionId]: 'SS' | 'S' | 'TS' | 'STS' }
+    let userAnswers = {};
+    let toastTimer = null;
+
+    // =========================================================================
+    // INISIALISASI HALAMAN & RENDER KARTU PERTANYAAN
+    // =========================================================================
+    document.addEventListener("DOMContentLoaded", () => {
+      renderQuestions();
+      updateProgress();
+    });
+
+    function renderQuestions() {
+      const container = document.getElementById("questions-container");
+      container.innerHTML = "";
+
+      QUESTIONS.forEach((q) => {
+        const card = document.createElement("article");
+        card.id = `question-card-${q.id}`;
+        card.className = "bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-sm transition-all duration-200";
+
+        const optionsHtml = OPTIONS.map((opt) => {
+          const isSelected = userAnswers[q.id] === opt.key;
+          return `
+            <button
+              type="button"
+              onclick="selectAnswer(${q.id}, '${opt.key}')"
+              data-qid="${q.id}"
+              data-opt="${opt.key}"
+              aria-pressed="${isSelected}"
+              class="option-btn group flex items-center gap-2.5 w-full text-left rounded-xl border px-3.5 py-3 text-xs sm:text-sm font-medium transition-all duration-150 cursor-pointer select-none
+                ${isSelected
+                  ? "bg-teal-50 border-teal-600 text-teal-950 font-semibold ring-2 ring-teal-600/20"
+                  : "bg-slate-50/70 hover:bg-white border-slate-200 hover:border-teal-400 text-slate-700"}"
+            >
+              <span class="radio-dot w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition-colors
+                ${isSelected ? "border-teal-600 bg-teal-600" : "border-slate-400 bg-white group-hover:border-teal-500"}">
+                <span class="w-1.5 h-1.5 rounded-full bg-white ${isSelected ? "opacity-100" : "opacity-0"}"></span>
+              </span>
+              <span class="leading-snug">${opt.label}</span>
+            </button>
+          `;
+        }).join("");
+
+        card.innerHTML = `
+          <div class="flex items-start gap-3.5">
+            <span id="badge-q-${q.id}" class="inline-flex items-center justify-center w-8 h-8 rounded-xl text-xs font-bold shrink-0 mt-0.5 transition-colors
+              ${userAnswers[q.id] ? "bg-teal-600 text-white" : "bg-slate-100 text-slate-700"}">
+              ${q.id}
+            </span>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm sm:text-base font-medium text-slate-900 leading-relaxed">
+                ${q.text}
+              </p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 mt-4" role="radiogroup" aria-label="Pilihan untuk pernyataan ${q.id}">
+                ${optionsHtml}
+              </div>
+            </div>
+          </div>
+        `;
+
+        container.appendChild(card);
+      });
+    }
+
+    // =========================================================================
+    // INTERAKSI PEMILIHAN JAWABAN & PROGRES
+    // =========================================================================
+    function selectAnswer(questionId, optionKey) {
+      userAnswers[questionId] = optionKey;
+
+      // Hapus sorotan error jika sebelumnya terlewat
+      const card = document.getElementById(`question-card-${questionId}`);
+      if (card) {
+        card.classList.remove("unanswered-pulse");
+        card.classList.add("border-teal-200/80");
+      }
+
+      // Update badge nomor soal
+      const badge = document.getElementById(`badge-q-${questionId}`);
+      if (badge) {
+        badge.className = "inline-flex items-center justify-center w-8 h-8 rounded-xl text-xs font-bold shrink-0 mt-0.5 transition-colors bg-teal-600 text-white";
+      }
+
+      // Update tampilan tombol opsi pada kartu tersebut saja (cepat & tanpa re-render penuh)
+      const buttons = card.querySelectorAll(".option-btn");
+      buttons.forEach((btn) => {
+        const isSelected = btn.getAttribute("data-opt") === optionKey;
+        btn.setAttribute("aria-pressed", isSelected);
+
+        if (isSelected) {
+          btn.className = "option-btn group flex items-center gap-2.5 w-full text-left rounded-xl border px-3.5 py-3 text-xs sm:text-sm transition-all duration-150 cursor-pointer select-none bg-teal-50 border-teal-600 text-teal-950 font-semibold ring-2 ring-teal-600/20";
+        } else {
+          btn.className = "option-btn group flex items-center gap-2.5 w-full text-left rounded-xl border px-3.5 py-3 text-xs sm:text-sm font-medium transition-all duration-150 cursor-pointer select-none bg-slate-50/70 hover:bg-white border-slate-200 hover:border-teal-400 text-slate-700";
+        }
+
+        const dot = btn.querySelector(".radio-dot");
+        const innerDot = dot.querySelector("span");
+        if (isSelected) {
+          dot.className = "radio-dot w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition-colors border-teal-600 bg-teal-600";
+          innerDot.className = "w-1.5 h-1.5 rounded-full bg-white opacity-100";
+        } else {
+          dot.className = "radio-dot w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition-colors border-slate-400 bg-white group-hover:border-teal-500";
+          innerDot.className = "w-1.5 h-1.5 rounded-full bg-white opacity-0";
+        }
+      });
+
+      updateProgress();
+    }
+
+    function updateProgress() {
+      const answeredCount = Object.keys(userAnswers).length;
+      const total = QUESTIONS.length;
+      const percent = Math.round((answeredCount / total) * 100);
+
+      document.getElementById("progress-text").textContent = `Terjawab ${answeredCount} dari ${total} pernyataan`;
+      document.getElementById("progress-percent").textContent = `${percent}%`;
+      document.getElementById("progress-bar").style.width = `${percent}%`;
+
+      const bottomText = document.getElementById("bottom-status-text");
+      if (answeredCount === total) {
+        bottomText.textContent = "Semua 20 pernyataan telah terjawab! Anda siap melihat hasil pemetaan.";
+        bottomText.className = "text-sm font-bold text-teal-800";
+      } else {
+        bottomText.textContent = `Masih tersisa ${total - answeredCount} pernyataan lagi untuk dilengkapi.`;
+        bottomText.className = "text-sm font-semibold text-slate-800";
+      }
+    }
+
+    // =========================================================================
+    // VALIDASI & PERHITUNGAN SKOR OTOMATIS
+    // =========================================================================
+    function getItemScore(question, optionKey) {
+      const growthMap = { SS: 4, S: 3, TS: 2, STS: 1 };
+      const fixedMap  = { SS: 1, S: 2, TS: 3, STS: 4 };
+      return question.type === "growth" ? growthMap[optionKey] : fixedMap[optionKey];
+    }
+
+    function handleSubmit() {
+      // Cari pernyataan pertama yang belum dijawab
+      const firstUnanswered = QUESTIONS.find((q) => !userAnswers[q.id]);
+
+      if (firstUnanswered) {
+        const missingCount = QUESTIONS.filter((q) => !userAnswers[q.id]).length;
+        showToast(`Masih ada <strong>${missingCount} pernyataan</strong> yang belum dijawab. Mengarahkan ke nomor <strong>${firstUnanswered.id}</strong>...`);
+
+        const targetCard = document.getElementById(`question-card-${firstUnanswered.id}`);
+        if (targetCard) {
+          targetCard.classList.remove("unanswered-pulse");
+          void targetCard.offsetWidth; // trigger reflow agar animasi berjalan ulang
+          targetCard.classList.add("unanswered-pulse");
+
+          const yOffset = -90;
+          const y = targetCard.getBoundingClientRect().top + window.pageYOffset + yOffset;
+          window.scrollTo({ top: y, behavior: "smooth" });
+        }
+        return;
+      }
+
+      calculateAndRenderResults();
+    }
+
+    function calculateAndRenderResults() {
+      let totalScore = 0;
+      let growthSubScore = 0;
+      let fixedSubScore = 0;
+
+      const itemScores = {};
+
+      QUESTIONS.forEach((q) => {
+        const score = getItemScore(q, userAnswers[q.id]);
+        itemScores[q.id] = score;
+        totalScore += score;
+        if (q.type === "growth") {
+          growthSubScore += score;
+        } else {
+          fixedSubScore += score;
+        }
+      });
+
+      // Tentukan Kategori Profil (Rentang 20 - 80)
+      let profile = null;
+      if (totalScore >= 65) {
+        profile = {
+          title: "Pola Pikir Bertumbuh Kuat",
+          subtitle: "Strong Growth Mindset (Skor 65 – 80)",
+          badge: "Profil Bertumbuh Kuat",
+          boxClass: "bg-emerald-50 border-emerald-200 text-emerald-950",
+          barClass: "bg-emerald-600",
+          badgeClass: "bg-emerald-100 text-emerald-800 border border-emerald-200",
+          desc: "Anda secara konsisten memandang kecerdasan, keterampilan mengajar, dan potensi murid SD sebagai sesuatu yang dapat terus dikembangkan melalui usaha, strategi belajar yang tepat, dan umpan balik. Anda terbuka terhadap tantangan baru serta memaknai kekeliruan sebagai bagian wajar dari proses belajar.",
+          recommendations: [
+            "Pertahankan kebiasaan memberi <strong>umpan balik berbasis proses dan strategi</strong> kepada murid SD (memuji ketekunan, cara mencoba strategi baru, dan revisi pekerjaan) dibandingkan label 'pintar'.",
+            "Jadilah motor penggerak dalam <strong>Komunitas Belajar (Kombel)</strong> di sekolah untuk berbagi praktik baik dan mendorong budaya refleksi rekan sejawat tanpa menghakimi.",
+            "Rancang tantangan belajar berdiferensiasi di kelas agar murid yang cepat paham maupun yang memerlukan pendampingan ekstra sama-sama merasakan pengalaman bertumbuh."
+          ]
+        };
+      } else if (totalScore >= 50) {
+        profile = {
+          title: "Cenderung Bertumbuh",
+          subtitle: "Growth-Leaning Mindset (Skor 50 – 64)",
+          badge: "Profil Cenderung Bertumbuh",
+          boxClass: "bg-teal-50 border-teal-200 text-teal-950",
+          barClass: "bg-teal-600",
+          badgeClass: "bg-teal-100 text-teal-800 border border-teal-200",
+          desc: "Secara umum Anda meyakini bahwa kemampuan guru dan murid dapat berkembang melalui latihan dan pendampingan. Namun, pada situasi tertentu—misalnya saat menghadapi mata pelajaran yang dianggap sulit, perangkat ajar baru yang rumit, atau masukan terbuka—keraguan pola pikir tetap terkadang masih muncul.",
+          recommendations: [
+            "Cermati <strong>1 dimensi dengan skor terendah</strong> pada grafik di bawah untuk mengenali pemicu spesifik munculnya pola pikir tetap dalam keseharian Anda mengajar.",
+            "Biasakan menggunakan kata <strong>'belum'</strong> di kelas SD (misalnya: <em>'Kamu belum menguasai pecahan ini, mari kita coba cara lain'</em>) untuk menumbuhkan harapan belajar murid.",
+            "Lakukan observasi kelas atau diskusi ringan dengan rekan sejawat secara berkala agar masukan terasa sebagai dukungan kolaboratif yang aman."
+          ]
+        };
+      } else if (totalScore >= 35) {
+        profile = {
+          title: "Campuran / Transisi",
+          subtitle: "Mixed / Fixed-Leaning Mindset (Skor 35 – 49)",
+          badge: "Profil Campuran / Transisi",
+          boxClass: "bg-amber-50 border-amber-200 text-amber-950",
+          barClass: "bg-amber-500",
+          badgeClass: "bg-amber-100 text-amber-900 border border-amber-200",
+          desc: "Anda berada pada fase transisi: di satu sisi mulai melihat ruang perbaikan diri melalui latihan, namun di sisi lain masih cukup kuat meyakini bahwa bakat bawaan atau karakter dasar seseorang sulit diubah. Dalam praktik di kelas SD, hal ini berisiko memunculkan pengelompokan murid secara tidak sadar sebagai 'anak berbakat' dan 'anak kurang mampu'.",
+          recommendations: [
+            "Tinjau kembali cara memandang murid SD yang lambat membaca atau berhitung: alihkan fokus dari <em>'apa kekurangan anak ini'</em> menjadi <em>'strategi pendampingan apa yang belum dicoba'</em>.",
+            "Mulai terapkan satu inovasi kecil di kelas setiap dua minggu sekali dan catat kemajuan bertahapnya untuk membangun bukti nyata bahwa kemampuan mengajar terus berkembang.",
+            "Kurangi pujian pada hasil akhir semata dan perbanyak apresiasi terhadap usaha murid memperbaiki kesalahannya."
+          ]
+        };
+      } else {
+        profile = {
+          title: "Pola Pikir Tetap Kuat",
+          subtitle: "Strong Fixed Mindset (Skor 20 – 34)",
+          badge: "Profil Pola Pikir Tetap",
+          boxClass: "bg-rose-50 border-rose-200 text-rose-950",
+          barClass: "bg-rose-600",
+          badgeClass: "bg-rose-100 text-rose-900 border border-rose-200",
+          desc: "Anda cenderung memandang kecerdasan, bakat, dan kemampuan mengajar sebagai ketetapan yang sudah terbentuk sejak awal dan sulit berubah. Pandangan ini sering membuat situasi menantang, teknologi baru, atau kritik terasa mengancam dan melelahkan secara emosional.",
+          recommendations: [
+            "Mulailah dari langkah paling ringan: pilih <strong>satu keterampilan mengajar kecil</strong> selama pelatihan ini dan latih bersama pendamping/rekan sejawat tanpa tekanan kesempurnaan.",
+            "Refleksikan pengalaman pribadi Anda di masa lalu ketika berhasil menguasai sesuatu yang awalnya terasa mustahil—gunakan pengalaman itu untuk melihat potensi murid SD.",
+            "Gunakan catatan refleksi di bawah untuk berdiskusi secara aman dengan fasilitator pelatihan mengenai hambatan utama yang Anda rasakan di kelas."
+          ]
+        };
+      }
+
+      // Isi Identitas pada Halaman Hasil
+      const nama = document.getElementById("input-nama").value.trim() || "Peserta Pelatihan Guru SD";
+      const sekolah = document.getElementById("input-sekolah").value.trim();
+      const kelas = document.getElementById("input-kelas").value.trim();
+
+      document.getElementById("res-nama").textContent = nama;
+      const metaParts = [];
+      if (sekolah) metaParts.push(sekolah);
+      if (kelas) metaParts.push(kelas);
+      document.getElementById("res-meta").textContent = metaParts.length > 0 ? metaParts.join(" • ") : "Guru Sekolah Dasar";
+
+      const now = new Date();
+      document.getElementById("res-tanggal").textContent = now.toLocaleDateString("id-ID", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      });
+
+      // Isi Skor & Kategori
+      document.getElementById("res-total-score").textContent = totalScore;
+      const barPercentage = Math.round(((totalScore - 20) / 60) * 100);
+      const scoreBar = document.getElementById("res-score-bar");
+      scoreBar.style.width = `${barPercentage}%`;
+      scoreBar.className = `h-full rounded-full transition-all duration-500 ${profile.barClass}`;
+
+      const scoreBox = document.getElementById("res-score-box");
+      scoreBox.className = `md:col-span-4 rounded-2xl p-5 text-center border flex flex-col items-center justify-center ${profile.boxClass}`;
+
+      const badgeEl = document.getElementById("res-badge");
+      badgeEl.textContent = profile.badge;
+      badgeEl.className = `inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold tracking-wide ${profile.badgeClass}`;
+
+      document.getElementById("res-category-title").textContent = profile.title;
+      document.getElementById("res-category-subtitle").textContent = profile.subtitle;
+      document.getElementById("res-category-desc").textContent = profile.desc;
+
+      document.getElementById("res-growth-sub").textContent = growthSubScore;
+      document.getElementById("res-fixed-sub").textContent = fixedSubScore;
+
+      // Hitung & Render 4 Sub-Dimensi
+      const dimResults = DIMENSIONS.map((dim) => {
+        const sum = dim.items.reduce((acc, itemId) => acc + itemScores[itemId], 0);
+        const avg = sum / dim.items.length; // 1.00 - 4.00
+        const pct = Math.round(((avg - 1) / 3) * 100);
+        return { ...dim, avg, pct };
+      });
+
+      const dimContainer = document.getElementById("dimensions-container");
+      dimContainer.innerHTML = dimResults.map((d) => {
+        let barColor = "bg-teal-600";
+        let labelBadge = "Kuat";
+        let labelClass = "text-emerald-700 bg-emerald-50 border-emerald-200";
+
+        if (d.avg < 2.25) {
+          barColor = "bg-rose-500";
+          labelBadge = "Perlu Perhatian";
+          labelClass = "text-rose-700 bg-rose-50 border-rose-200";
+        } else if (d.avg < 3.0) {
+          barColor = "bg-amber-500";
+          labelBadge = "Berkembang";
+          labelClass = "text-amber-800 bg-amber-50 border-amber-200";
+        } else if (d.avg < 3.5) {
+          barColor = "bg-teal-600";
+          labelBadge = "Baik";
+          labelClass = "text-teal-800 bg-teal-50 border-teal-200";
+        }
+
+        return `
+          <div class="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div>
+                <p class="font-bold text-slate-800 text-sm">${d.name}</p>
+                <p class="text-[11px] text-slate-500">Butir pernyataan: ${d.items.join(", ")}</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${labelClass}">${labelBadge}</span>
+                <span class="font-display font-extrabold text-slate-900 text-sm">${d.avg.toFixed(2)} <span class="text-xs font-normal text-slate-500">/ 4,00</span></span>
+              </div>
+            </div>
+            <div class="w-full h-2.5 bg-slate-200/80 rounded-full overflow-hidden">
+              <div class="h-full ${barColor} rounded-full transition-all duration-500" style="width: ${Math.max(d.pct, 6)}%"></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // Tentukan Area Kekuatan Tertinggi & Area Refleksi Terendah
+      const sortedDims = [...dimResults].sort((a, b) => b.avg - a.avg);
+      const strongest = sortedDims[0];
+      const lowest = sortedDims[sortedDims.length - 1];
+
+      document.getElementById("res-strength-title").textContent = `${strongest.name} (Rata-rata: ${strongest.avg.toFixed(2)} / 4,00)`;
+      document.getElementById("res-strength-desc").textContent = strongest.strengthText;
+
+      document.getElementById("res-growth-area-title").textContent = `${lowest.name} (Rata-rata: ${lowest.avg.toFixed(2)} / 4,00)`;
+      document.getElementById("res-growth-area-desc").textContent = lowest.growthText;
+
+      // Render Rekomendasi Praktis
+      const recContainer = document.getElementById("res-recommendations");
+      recContainer.innerHTML = profile.recommendations.map((rec) => `
+        <li class="flex items-start gap-2.5 bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+          <span class="w-5 h-5 rounded-full bg-teal-600 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">✓</span>
+          <span class="leading-relaxed">${rec}</span>
+        </li>
+      `).join("");
+
+      // Render Tabel Rincian 20 Butir
+      const tbody = document.getElementById("breakdown-tbody");
+      tbody.innerHTML = QUESTIONS.map((q) => {
+        const chosenKey = userAnswers[q.id];
+        const chosenLabel = OPTIONS.find((o) => o.key === chosenKey)?.label || "-";
+        const score = itemScores[q.id];
+        const isGrowth = q.type === "growth";
+
+        return `
+          <tr class="hover:bg-slate-50/80">
+            <td class="py-2.5 px-3 text-center font-semibold text-slate-700">${q.id}</td>
+            <td class="py-2.5 px-3 text-slate-800">${q.text}</td>
+            <td class="py-2.5 px-3 text-center">
+              <span class="inline-block px-2 py-0.5 rounded-md text-[11px] font-semibold ${isGrowth ? "bg-teal-50 text-teal-800 border border-teal-200" : "bg-indigo-50 text-indigo-800 border border-indigo-200"}">
+                ${isGrowth ? "Growth" : "Fixed (Balik)"}
+              </span>
+            </td>
+            <td class="py-2.5 px-3 font-medium text-slate-700">${chosenLabel}</td>
+            <td class="py-2.5 px-3 text-center font-bold text-slate-900">${score}</td>
+          </tr>
+        `;
+      }).join("");
+
+      // Pindah Tampilan ke Halaman Hasil
+      document.getElementById("view-form").classList.add("hidden");
+      document.getElementById("sticky-progress").classList.add("hidden");
+      document.getElementById("view-result").classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    // =========================================================================
+    // NAVIGASI, DEMO MODE & UTILITAS
+    // =========================================================================
+    function backToEdit() {
+      document.getElementById("view-result").classList.add("hidden");
+      document.getElementById("view-form").classList.remove("hidden");
+      document.getElementById("sticky-progress").classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function resetFormOnly() {
+      userAnswers = {};
+      renderQuestions();
+      updateProgress();
+      showToast("Pilihan jawaban telah dikosongkan kembali.");
+    }
+
+    function startNewParticipant() {
+      userAnswers = {};
+      document.getElementById("input-nama").value = "";
+      document.getElementById("input-sekolah").value = "";
+      document.getElementById("input-kelas").value = "";
+      document.getElementById("reflection-1").value = "";
+      document.getElementById("reflection-2").value = "";
+      document.getElementById("breakdown-panel").classList.add("hidden");
+      document.getElementById("breakdown-chevron").classList.remove("rotate-180");
+
+      renderQuestions();
+      updateProgress();
+      backToEdit();
+      showToast("Formulir siap diisi oleh peserta berikutnya.");
+    }
+
+    function toggleAnswerBreakdown() {
+      const panel = document.getElementById("breakdown-panel");
+      const chevron = document.getElementById("breakdown-chevron");
+      panel.classList.toggle("hidden");
+      chevron.classList.toggle("rotate-180");
+    }
+
+    // Mode Fasilitator / Demo Cepat: Mengisi contoh profil Guru SD realistis
+    function fillDemoAnswers() {
+      if (!document.getElementById("input-nama").value.trim()) {
+        document.getElementById("input-nama").value = "Rina Kurniawati, S.Pd.SD";
+      }
+      if (!document.getElementById("input-sekolah").value.trim()) {
+        document.getElementById("input-sekolah").value = "SDN 04 Harapan Bangsa";
+      }
+      if (!document.getElementById("input-kelas").value.trim()) {
+        document.getElementById("input-kelas").value = "Guru Kelas III";
+      }
+
+      // Simulasi jawaban realistis (Cenderung Bertumbuh / Strong Growth dengan sedikit ruang refleksi pada tantangan teknologi/kritik)
+      const sampleMap = {
+        1: "TS",  // Fixed -> 3
+        2: "SS",  // Growth -> 4
+        3: "SS",  // Growth -> 4
+        4: "TS",  // Fixed -> 3
+        5: "S",   // Growth -> 3
+        6: "S",   // Growth -> 3
+        7: "TS",  // Fixed -> 3
+        8: "TS",  // Fixed -> 3
+        9: "SS",  // Growth -> 4
+        10: "S",  // Growth -> 3
+        11: "S",  // Fixed -> 2 (ruang refleksi: teknologi rumit)
+        12: "STS",// Fixed -> 4
+        13: "S",  // Growth -> 3
+        14: "S",  // Fixed -> 2 (ruang refleksi: rasa kurang nyaman dikritik)
+        15: "SS", // Growth -> 4
+        16: "TS", // Fixed -> 3
+        17: "TS", // Fixed -> 3
+        18: "SS", // Growth -> 4
+        19: "S",  // Growth -> 3
+        20: "STS" // Fixed -> 4
+      };
+
+      QUESTIONS.forEach((q) => {
+        selectAnswer(q.id, sampleMap[q.id]);
+      });
+
+      // Jika sedang di halaman hasil, langsung hitung ulang; jika di form, arahkan ke hasil
+      if (!document.getElementById("view-result").classList.contains("hidden")) {
+        calculateAndRenderResults();
+        showToast("Contoh jawaban demo berhasil diperbarui.");
+      } else {
+        showToast("20 contoh jawaban berhasil diisi. Menampilkan hasil pemetaan...");
+        setTimeout(() => {
+          calculateAndRenderResults();
+        }, 450);
+      }
+    }
+
+    // Kotak Pesan Notifikasi (Toast)
+    function showToast(htmlMessage) {
+      const container = document.getElementById("toast-container");
+      const msgEl = document.getElementById("toast-message");
+      msgEl.innerHTML = htmlMessage;
+
+      container.classList.remove("opacity-0", "-translate-y-4", "pointer-events-none");
+      container.classList.add("opacity-100", "translate-y-0");
+
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        hideToast();
+      }, 4200);
+    }
+
+    function hideToast() {
+      const container = document.getElementById("toast-container");
+      container.classList.add("opacity-0", "-translate-y-4", "pointer-events-none");
+      container.classList.remove("opacity-100", "translate-y-0");
+    }
+  </script>
+</body>
+</html>
