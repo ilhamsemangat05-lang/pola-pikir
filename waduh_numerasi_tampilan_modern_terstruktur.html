@@ -1,0 +1,2495 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arena LCC Numerasi — Panel Panitia & Gawai Peserta</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Fredoka"', 'sans-serif'],
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background:
+        radial-gradient(circle at 12% 8%, rgba(124, 58, 237, 0.12) 0%, transparent 42%),
+        radial-gradient(circle at 88% 12%, rgba(14, 165, 233, 0.12) 0%, transparent 40%),
+        linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+      color: #0f172a;
+      min-height: 100vh;
+    }
+    .font-game {
+      font-family: 'Fredoka', sans-serif;
+    }
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(226, 232, 240, 0.9);
+      box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.06);
+    }
+    .btn-3d {
+      transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease, filter 0.12s ease;
+    }
+    .btn-3d:hover:not(:disabled) {
+      filter: brightness(1.03);
+      transform: translateY(-1px);
+    }
+    .btn-3d:active:not(:disabled) {
+      transform: translateY(3px);
+    }
+    .kahoot-red {
+      background: linear-gradient(135deg, #f43f5e, #e11d48);
+      box-shadow: 0 5px 0 #9f1239;
+    }
+    .kahoot-blue {
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      box-shadow: 0 5px 0 #1e40af;
+    }
+    .kahoot-yellow {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      box-shadow: 0 5px 0 #92400e;
+    }
+    .kahoot-green {
+      background: linear-gradient(135deg, #10b981, #059669);
+      box-shadow: 0 5px 0 #065f46;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.95) translateY(6px); opacity: 0; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes buzzerPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.035); }
+    }
+    .buzzer-active {
+      animation: buzzerPulse 0.85s infinite;
+    }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+  </style>
+</head>
+<body class="flex flex-col selection:bg-violet-200 selection:text-violet-950">
+
+  <!-- ==================== TOP BAR & LIVE TEAM SCOREBOARD ==================== -->
+  <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-lg border-b border-slate-200/80 shadow-xs">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand Logo -->
+      <div id="brand-logo-wrap" class="flex items-center gap-3 cursor-pointer group" onclick="handleBrandClick()">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-violet-600 via-indigo-600 to-fuchsia-600 text-white flex items-center justify-center font-game text-xl shadow-md group-hover:scale-105 transition">
+          ∑★
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-game text-lg sm:text-xl leading-none text-slate-900 tracking-wide">
+              ARENA <span class="text-violet-600">LCC NUMERASI</span>
+            </span>
+            <span id="role-badge-header" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-violet-100 text-violet-800 font-extrabold text-[10px] uppercase tracking-wider">
+              Panel Panitia
+            </span>
+          </div>
+          <div class="text-[11px] font-semibold text-slate-500 mt-0.5">Bilangan Bulat • Aljabar • Geometri • Statistika</div>
+        </div>
+      </div>
+
+      <!-- Live Team Scoreboard (Visible in Final Arena) -->
+      <div id="header-scoreboard" class="hidden flex-1 max-w-3xl mx-auto grid grid-cols-3 gap-2">
+      </div>
+
+      <!-- Right Action Controls (Panitia Controls Hidden Automatically for Peserta) -->
+      <div class="flex items-center gap-2">
+        <button id="btn-sound-toggle" onclick="toggleSound()" title="Suara Efek Game" class="p-2.5 rounded-xl bg-slate-100 hover:bg-violet-100 text-slate-700 font-bold text-xs transition border border-slate-200/80">
+          🔊
+        </button>
+        <button id="btn-export-app-nav" onclick="exportHTMLApp()" class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition">
+          <span>⬇</span>
+          <span>Ekspor App (.HTML)</span>
+        </button>
+        <button id="btn-export-bank-nav" onclick="exportQuestionBank()" class="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-sm transition">
+          <span>📄</span>
+          <span>Ekspor Bank Soal & Kunci</span>
+        </button>
+        <button id="btn-home-nav" onclick="goHome()" class="hidden px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs transition shadow-xs">
+          🏠 Lobby Panitia
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT AREA ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- ==================== VIEW 1: TOURNAMENT LOBBY (KHUSUS PANITIA) ==================== -->
+    <section id="view-lobby" class="space-y-6 animate-pop">
+      <!-- Hero Banner -->
+      <div class="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-violet-900 p-6 sm:p-10 text-white shadow-2xl relative overflow-hidden border border-white/10">
+        <div class="absolute -right-16 -top-16 w-72 h-72 rounded-full bg-violet-500/20 blur-3xl pointer-events-none"></div>
+        <div class="absolute left-1/3 -bottom-20 w-80 h-80 rounded-full bg-amber-400/15 blur-3xl pointer-events-none"></div>
+        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div class="space-y-3.5 max-w-2xl">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/20 text-xs font-extrabold tracking-wide text-amber-300">
+              <span>🎛️ PANEL KONTROL PANITIA • LOMBA CERDAS CERMAT NUMERASI</span>
+            </div>
+            <h1 class="font-game text-3xl sm:text-4xl lg:text-5xl leading-tight tracking-tight">
+              Arena Kompetisi Numerasi Sehari-Hari
+            </h1>
+            <p class="text-indigo-100/90 text-sm sm:text-base leading-relaxed">
+              <strong>Putaran 1 (Penyisihan Live ala Wayground):</strong> Panitia membuka room & membagikan <strong>Link Akses Gabung Peserta</strong> beserta <strong>Kode Room</strong>. Peserta login menggunakan gawai masing-masing untuk mengerjakan <strong>10 Soal Pilihan Ganda</strong> (1 menit/soal) hingga tersaring <strong>3 Tim Terbaik</strong>.<br/>
+              <strong>Putaran 2 (Sesi Final):</strong> 3 Tim Terbaik bertanding <strong>25 Soal</strong> (<strong>15 Soal Wajib Paralel</strong>: 5 per tim tanpa lempar + <strong>10 Soal Rebutan Buzzer</strong>).
+            </p>
+          </div>
+          <div class="flex flex-wrap sm:flex-nowrap lg:flex-col gap-3 shrink-0">
+            <button onclick="exportHTMLApp()" class="btn-3d px-5 py-3.5 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-sm shadow-lg flex items-center justify-center gap-2">
+              <span>⬇</span> Unduh Aplikasi Mandiri (.HTML)
+            </button>
+            <button onclick="exportQuestionBank()" class="btn-3d px-5 py-3.5 rounded-2xl bg-amber-300 hover:bg-amber-200 text-slate-950 font-extrabold text-sm shadow-lg flex items-center justify-center gap-2">
+              <span>🖨️</span> Ekspor Bank Soal & Kunci
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 1 & Step 2 Grid -->
+      <div class="grid lg:grid-cols-12 gap-6">
+
+        <!-- Left: Finalist 3 Teams Setup & Rules (5 Cols) -->
+        <div class="lg:col-span-5 glass-panel rounded-3xl p-6 space-y-5">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
+            <h2 class="font-game text-xl text-slate-900 flex items-center gap-2.5">
+              <span class="w-8 h-8 rounded-xl bg-violet-600 text-white flex items-center justify-center text-sm shadow-xs">1</span>
+              Pengaturan Babak & Tim
+            </h2>
+            <span class="text-[11px] font-extrabold bg-violet-100 text-violet-800 rounded-xl px-3 py-1.5">
+              Penyisihan → Top 3 Final
+            </span>
+          </div>
+
+          <!-- Team Name Inputs for Direct Final Mode -->
+          <div class="space-y-2">
+            <div class="text-xs font-bold text-slate-600">Nama 3 Tim Finalis (Otomatis terisi dari Top 3 Penyisihan atau ubah manual):</div>
+            <div id="team-inputs-container" class="space-y-2.5"></div>
+          </div>
+
+          <!-- Game Rules Controls -->
+          <div class="bg-slate-50/90 rounded-2xl p-4 border border-slate-200/80 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-700">Format Penyisihan Live:</span>
+              <span class="text-xs font-extrabold text-fuchsia-700 bg-fuchsia-100 px-2.5 py-1 rounded-lg">10 PG • 60 dtk/Soal • Top 3</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-700">Waktu Per Soal Babak Final:</span>
+              <select id="setting-timer" class="text-xs font-bold bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-slate-800 focus:outline-none focus:border-violet-500">
+                <option value="45">45 Detik (Cepat)</option>
+                <option value="60" selected>60 Detik (Standar)</option>
+                <option value="90">90 Detik (Analitis)</option>
+                <option value="0">Tanpa Batas Waktu</option>
+              </select>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-700">Penalti Salah Rebutan Final:</span>
+              <select id="setting-penalty" class="text-xs font-bold bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-slate-800 focus:outline-none focus:border-violet-500">
+                <option value="50" selected>-50 Poin (Standar LCC)</option>
+                <option value="25">-25 Poin (Ringan)</option>
+                <option value="0">0 Poin (Tanpa Penalti)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="text-xs text-slate-600 bg-indigo-50/80 border border-indigo-200/70 rounded-2xl p-3.5 leading-relaxed space-y-1.5">
+            <div><strong>📱 Putaran 1 (Penyisihan Live):</strong> Panitia membuka room dan mengirimkan <strong>Link Akses Peserta</strong>. Tim yang mengisi kode room & nama tim langsung muncul di layar panitia.</div>
+            <div><strong>🏆 Putaran 2 (Final):</strong> 3 Tim Terbaik bertanding 15 Soal Wajib Paralel (5 per tim, salah = 0) + 10 Soal Rebutan Buzzer.</div>
+          </div>
+        </div>
+
+        <!-- Right: Cakupan Materi & Tombol Mulai Babak (7 Cols) -->
+        <div class="lg:col-span-7 glass-panel rounded-3xl p-6 space-y-5 flex flex-col justify-between">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
+              <h2 class="font-game text-xl text-slate-900 flex items-center gap-2.5">
+                <span class="w-8 h-8 rounded-xl bg-fuchsia-600 text-white flex items-center justify-center text-sm shadow-xs">2</span>
+                Cakupan Materi Numerasi Sehari-Hari
+              </h2>
+              <span class="text-xs font-bold text-slate-500">35 Soal Terintegrasi</span>
+            </div>
+
+            <!-- 4 Topic Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div class="p-4 rounded-2xl bg-gradient-to-br from-sky-50 to-white border border-sky-200/90 shadow-2xs space-y-1.5">
+                <div class="font-extrabold text-sm text-sky-950 flex items-center gap-2">
+                  <span class="w-7 h-7 rounded-lg bg-sky-500 text-white flex items-center justify-center text-xs">🔢</span>
+                  1. Bilangan Bulat
+                </div>
+                <p class="text-xs text-slate-600 leading-relaxed">Suhu ruang pendingin & cuaca, aturan skor lomba, untung-rugi jualan, dan transaksi tabungan harian.</p>
+              </div>
+              <div class="p-4 rounded-2xl bg-gradient-to-br from-violet-50 to-white border border-violet-200/90 shadow-2xs space-y-1.5">
+                <div class="font-extrabold text-sm text-violet-950 flex items-center gap-2">
+                  <span class="w-7 h-7 rounded-lg bg-violet-600 text-white flex items-center justify-center text-xs">🧮</span>
+                  2. Aljabar Kontekstual
+                </div>
+                <p class="text-xs text-slate-600 leading-relaxed">Paket belanja kantin/alat tulis, tarif parkir & sewa sepeda, timbangan seimbang, dan soal umur.</p>
+              </div>
+              <div class="p-4 rounded-2xl bg-gradient-to-br from-emerald-50 to-white border border-emerald-200/90 shadow-2xs space-y-1.5">
+                <div class="font-extrabold text-sm text-emerald-950 flex items-center gap-2">
+                  <span class="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center text-xs">📐</span>
+                  3. Geometri Terapan
+                </div>
+                <p class="text-xs text-slate-600 leading-relaxed">Keliling & luas taman/kolam, pemasangan ubin keramik lantai, dan volume bak mandi/kardus.</p>
+              </div>
+              <div class="p-4 rounded-2xl bg-gradient-to-br from-amber-50 to-white border border-amber-200/90 shadow-2xs space-y-1.5">
+                <div class="font-extrabold text-sm text-amber-950 flex items-center gap-2">
+                  <span class="w-7 h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center text-xs">📊</span>
+                  4. Statistika Harian
+                </div>
+                <p class="text-xs text-slate-600 leading-relaxed">Membaca tabel & diagram batang penjualan, rata-rata (mean) nilai, median, dan modus data.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Action Buttons for Round 1 & Round 2 -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+            <button onclick="openPrelimLobby()" class="btn-3d p-5 rounded-2xl bg-gradient-to-br from-violet-600 via-indigo-600 to-indigo-700 text-white text-left shadow-lg space-y-1.5 border border-violet-400/30">
+              <div class="inline-block px-2.5 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[10px] font-extrabold uppercase tracking-wider">Putaran 1 • Live Room</div>
+              <div class="font-game text-lg sm:text-xl">📱 Buka Room Penyisihan</div>
+              <div class="text-xs text-indigo-100">Kirim Link Peserta • 10 Soal PG • Saring Top 3</div>
+            </button>
+
+            <button onclick="startDirectFinal()" class="btn-3d p-5 rounded-2xl bg-gradient-to-br from-amber-500 via-orange-500 to-orange-600 text-white text-left shadow-lg space-y-1.5 border border-amber-300/40">
+              <div class="inline-block px-2.5 py-0.5 rounded-md bg-slate-950 text-amber-300 text-[10px] font-extrabold uppercase tracking-wider">Putaran 2 • Top 3 Finalis</div>
+              <div class="font-game text-lg sm:text-xl">🏆 Mulai Sesi Final</div>
+              <div class="text-xs text-amber-50">15 Soal Wajib Paralel + 10 Soal Rebutan</div>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 1B: PUTARAN 1 LIVE ROOM PANITIA (TANPA INPUT MANUAL TIM) ==================== -->
+    <section id="view-prelim-lobby" class="hidden space-y-6 animate-pop">
+      <!-- Top Room Header -->
+      <div class="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-violet-950 text-white p-6 sm:p-8 shadow-2xl border border-white/10">
+        <div class="grid lg:grid-cols-12 gap-6 items-center">
+          <!-- Barcode / QR Panel (4 Cols) -->
+          <div class="lg:col-span-4 bg-white text-slate-900 rounded-3xl p-5 flex flex-col items-center text-center shadow-xl border-4 border-amber-300">
+            <span class="px-3 py-1 rounded-full bg-violet-100 text-violet-800 font-extrabold text-[11px] uppercase tracking-wider mb-2.5">
+              Barcode / QR Akses Peserta
+            </span>
+            <div id="prelim-qr-container" class="p-2.5 bg-white rounded-2xl border-2 border-slate-200 shadow-inner flex items-center justify-center">
+            </div>
+            <div class="mt-3 w-full bg-slate-100 rounded-2xl p-3 border border-slate-200">
+              <div class="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">Kode Room Penyisihan</div>
+              <div id="prelim-room-code" class="font-mono font-extrabold text-2xl sm:text-3xl tracking-widest text-violet-700 select-all mt-0.5">LCC-2026</div>
+            </div>
+            <div id="prelim-url-warning" class="hidden mt-2.5 w-full bg-amber-50 border border-amber-300 rounded-xl p-2.5 text-[10px] text-amber-900 text-left leading-snug">
+              <strong>ℹ️ Info Hosting:</strong> Jika dibuka dari pratinjau/file lokal, klik <strong>Ekspor App (.HTML)</strong> lalu unggah ke Netlify Drop/Vercel/GitHub Pages agar link dapat diakses dari HP peserta.
+            </div>
+            <div class="mt-2.5 w-full flex flex-col gap-1.5">
+              <button onclick="copyPrelimJoinLink()" class="btn-3d w-full py-2.5 px-3 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-extrabold text-xs shadow-sm">
+                📋 Salin Link Akses Gabung Peserta
+              </button>
+              <button onclick="openParticipantTabSimulator()" class="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px] transition">
+                ↗ Pratinjau Layar Gawai Peserta
+              </button>
+            </div>
+          </div>
+
+          <!-- Room Info & Start Controls (8 Cols) -->
+          <div class="lg:col-span-8 space-y-5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-3.5 py-1 rounded-xl bg-amber-400 text-slate-950 font-game text-xs sm:text-sm shadow-xs">
+                PUTARAN 1 • RUANG TUNGGU PANITIA
+              </span>
+              <span class="px-3.5 py-1 rounded-xl bg-white/10 border border-white/20 font-bold text-xs text-indigo-100">
+                10 Soal Pilihan Ganda • 60 Detik/Soal • 3 Tim Terbaik Lolos Final
+              </span>
+            </div>
+
+            <div class="space-y-2">
+              <h2 class="font-game text-2xl sm:text-4xl leading-tight">
+                Bagikan Link & Kode Room kepada Peserta
+              </h2>
+              <p class="text-indigo-200 text-xs sm:text-sm leading-relaxed">
+                Panitia mengirimkan <strong>Link Akses Gabung Peserta</strong> di bawah ini dan memberitahukan <strong>Kode Room Penyisihan</strong>. Begitu peserta membuka link serta mengisi Kode Room dan Nama Tim, tim tersebut akan <strong>langsung muncul secara real-time</strong> di papan bawah hingga panitia menekan tombol mulai.
+              </p>
+            </div>
+
+            <!-- Shareable Link Box -->
+            <div class="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-4 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300">🔗 Link Akses Gabung Peserta (Kirim ke Grup Peserta):</span>
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-300">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span> Sinkronisasi Live Aktif
+                </span>
+              </div>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input id="prelim-share-url-input" type="text" readonly
+                  class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-950/60 border border-white/15 font-mono text-xs text-indigo-100 select-all focus:outline-none" />
+                <button onclick="copyPrelimJoinLink()" class="btn-3d px-4 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-xs whitespace-nowrap shadow">
+                  📋 Salin Link & Kode
+                </button>
+              </div>
+            </div>
+
+            <!-- Action Start Button -->
+            <div class="pt-2 flex flex-wrap items-center justify-between gap-4 border-t border-white/10">
+              <div class="flex items-center gap-3">
+                <div class="px-4 py-2 rounded-2xl bg-white/10 border border-white/15">
+                  <span class="text-xs text-indigo-200 block">Tim Sudah Bergabung</span>
+                  <span class="font-mono font-extrabold text-2xl text-amber-300"><span id="prelim-team-count">0</span> Tim</span>
+                </div>
+                <div class="text-xs text-indigo-200 max-w-xs">
+                  Minimal <strong>2 tim</strong> bergabung untuk memulai babak penyisihan.
+                </div>
+              </div>
+              <button id="btn-start-prelim-live" onclick="startPrelimLiveMatch()" disabled
+                class="btn-3d px-7 py-4 rounded-2xl bg-amber-400 hover:bg-amber-300 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 font-game text-base sm:text-lg shadow-xl transition">
+                🚀 MULAI BABAK PENYISIHAN SEKARANG
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Connected Teams Board -->
+      <div class="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div class="flex items-center gap-2.5">
+            <span class="w-3 h-3 rounded-full bg-emerald-500 animate-pulse"></span>
+            <h3 class="font-game text-lg sm:text-xl text-slate-900">Tim yang Sudah Bergabung (Muncul Otomatis)</h3>
+          </div>
+          <button onclick="clearPrelimTeams()" class="text-xs font-bold text-rose-600 hover:text-rose-700 hover:underline">
+            Reset Daftar Tim
+          </button>
+        </div>
+        <div id="prelim-slots-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5">
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 1E: PORTAL GAWAI PESERTA (KODE ROOM KOSONG DI AWAL) ==================== -->
+    <section id="view-participant-login" class="hidden max-w-md mx-auto py-4 space-y-5 animate-pop">
+      <div class="bg-white rounded-3xl border-2 border-violet-200/90 p-6 sm:p-8 shadow-2xl space-y-6">
+        <div class="text-center space-y-2">
+          <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white flex items-center justify-center font-game text-2xl shadow-md">
+            📱
+          </div>
+          <span class="inline-block px-3 py-1 rounded-full bg-violet-100 text-violet-800 font-extrabold text-[11px] uppercase tracking-wider">
+            Gawai Peserta Penyisihan
+          </span>
+          <h2 class="font-game text-2xl sm:text-3xl text-slate-900">Gabung Room Lomba</h2>
+          <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            Ketikkan <strong>Kode Room Penyisihan</strong> yang diberitahukan oleh panitia beserta <strong>Nama Tim</strong> Anda.
+          </p>
+        </div>
+
+        <div id="participant-form-fields" class="space-y-4">
+          <div>
+            <label class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">1. Kode Room Penyisihan</label>
+            <input id="modal-room-code" type="text" maxlength="12" autocomplete="off" placeholder="Ketik kode dari panitia..."
+              class="w-full px-4 py-3.5 rounded-2xl border-2 border-slate-300 bg-slate-50 focus:bg-white font-mono font-extrabold text-lg uppercase tracking-widest text-center text-violet-700 focus:outline-none focus:border-violet-600 transition" />
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">2. Nama Tim</label>
+            <input id="modal-team-name" type="text" maxlength="28" autocomplete="off" placeholder="Contoh: Tim Garuda SMPN 1"
+              class="w-full px-4 py-3.5 rounded-2xl border-2 border-slate-300 bg-slate-50 focus:bg-white font-bold text-base text-slate-900 focus:outline-none focus:border-violet-600 transition" />
+          </div>
+          <button onclick="submitParticipantJoin()" class="w-full btn-3d py-4 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white font-game text-lg shadow-lg">
+            🚀 Masuk & Muncul di Layar Panitia
+          </button>
+        </div>
+
+        <div id="participant-waiting-card" class="hidden rounded-2xl bg-emerald-50 border-2 border-emerald-400 p-5 text-center space-y-2.5 animate-pop">
+          <div class="w-12 h-12 mx-auto rounded-full bg-emerald-500 text-white flex items-center justify-center text-2xl shadow-sm">✓</div>
+          <div id="participant-waiting-title" class="font-game text-xl text-emerald-950"></div>
+          <div id="participant-waiting-room" class="inline-block px-3 py-1 rounded-lg bg-emerald-200/80 text-emerald-900 font-mono font-bold text-xs"></div>
+          <p class="text-xs text-emerald-800 leading-relaxed">
+            Nama tim Anda sudah tampil di layar panitia. Tetap di halaman ini—soal pertama akan otomatis muncul begitu panitia menekan tombol <strong>Mulai Babak Penyisihan</strong>!
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 1C: PUTARAN 1 LIVE ARENA (10 SOAL PG • 60 DETIK/SOAL) ==================== -->
+    <section id="view-prelim-arena" class="hidden space-y-5 animate-pop">
+      <div class="glass-panel rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-3.5 py-1.5 rounded-xl bg-violet-700 text-white font-game text-xs sm:text-sm">
+            PUTARAN 1 • PENYISIHAN LIVE
+          </span>
+          <span id="pa-q-badge" class="px-3.5 py-1.5 rounded-xl bg-slate-900 text-white font-mono font-bold text-xs sm:text-sm">
+            Soal 1 / 10
+          </span>
+          <span id="pa-topic-badge" class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-xs">
+            Bilangan Bulat
+          </span>
+        </div>
+
+        <div class="flex items-center gap-2.5 bg-slate-100 px-3.5 py-1.5 rounded-2xl border border-slate-200">
+          <span class="text-sm">⏱️</span>
+          <div class="w-28 sm:w-40 h-2.5 bg-slate-300 rounded-full overflow-hidden">
+            <div id="pa-timer-bar" class="h-full bg-emerald-500 transition-all duration-500" style="width: 100%"></div>
+          </div>
+          <span id="pa-timer-text" class="font-mono font-extrabold text-sm text-slate-900">60s</span>
+        </div>
+
+        <div id="pa-host-controls" class="flex items-center gap-2">
+          <span id="pa-answered-count" class="text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl">
+            0 / 0 Tim Menjawab
+          </span>
+          <button id="pa-next-btn" onclick="advancePrelimQuestion()" class="btn-3d px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs">
+            Kunci & Bahas Soal →
+          </button>
+        </div>
+      </div>
+
+      <div id="pa-arena-grid" class="grid lg:grid-cols-12 gap-5 items-start">
+        <!-- Left: Soal & Layar Gawai Tim (7 Cols for Host, 12 Cols centered for Participant) -->
+        <div id="pa-question-col" class="lg:col-span-7 bg-white rounded-3xl border-2 border-slate-200 p-5 sm:p-7 shadow-md space-y-4">
+          <div id="pa-host-device-bar" class="flex flex-wrap items-center justify-between gap-2 bg-indigo-50 border border-indigo-200 rounded-2xl p-3">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-extrabold text-indigo-900">Pantau Gawai Tim:</span>
+              <select id="pa-device-selector" onchange="switchActivePrelimDevice(this.value)" class="text-xs font-bold bg-white border border-indigo-300 rounded-xl px-2.5 py-1.5 text-slate-900">
+              </select>
+            </div>
+            <span class="text-[11px] font-bold text-indigo-700">Pilih jawaban A/B/C/D pada gawai</span>
+          </div>
+
+          <div id="pa-participant-banner" class="hidden flex items-center justify-between bg-violet-50 border border-violet-200 rounded-2xl px-4 py-2.5">
+            <span id="pa-participant-team-label" class="font-extrabold text-xs sm:text-sm text-violet-900"></span>
+            <span class="text-[11px] font-bold text-violet-700">1 Gawai Resmi Tim</span>
+          </div>
+
+          <div id="pa-visual-slot" class="hidden bg-slate-50 border border-slate-200 rounded-2xl p-3 flex justify-center overflow-x-auto"></div>
+          <div id="pa-context" class="hidden text-xs sm:text-sm text-slate-700 bg-amber-50 border-l-4 border-amber-400 p-3.5 rounded-r-xl leading-relaxed"></div>
+          <div id="pa-prompt" class="text-base sm:text-xl font-bold text-slate-900 leading-relaxed"></div>
+
+          <div id="pa-options-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1"></div>
+
+          <div id="pa-device-status" class="text-xs font-bold text-slate-600 bg-slate-100 rounded-xl p-3 text-center"></div>
+
+          <div id="pa-exp-box" class="hidden rounded-2xl bg-emerald-50 border-2 border-emerald-300 p-4 space-y-1">
+            <div id="pa-exp-key" class="font-extrabold text-sm text-emerald-900"></div>
+            <div id="pa-exp-text" class="text-xs sm:text-sm text-emerald-800 leading-relaxed"></div>
+          </div>
+        </div>
+
+        <!-- Right: Live Standings (Hanya Tampil di Layar Panitia, Disembunyikan dari Peserta) -->
+        <div id="pa-leaderboard-col" class="lg:col-span-5 glass-panel rounded-3xl p-5 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <h3 class="font-game text-lg text-slate-900">📊 Klasemen Live (Top 3 Lolos Final)</h3>
+            <span class="text-[11px] font-extrabold text-violet-700 bg-violet-100 px-2.5 py-1 rounded-lg">Khusus Panitia</span>
+          </div>
+          <div id="pa-leaderboard-list" class="space-y-2 max-h-[460px] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 1D: HASIL PENYISIHAN & KUALIFIKASI TOP 3 FINALIS ==================== -->
+    <section id="view-prelim-results" class="hidden space-y-6 animate-pop">
+      <div class="bg-gradient-to-br from-violet-900 via-indigo-900 to-slate-950 text-white rounded-3xl p-6 sm:p-9 shadow-2xl space-y-6">
+        <div class="text-center space-y-2">
+          <span class="inline-block px-4 py-1 rounded-full bg-amber-400 text-slate-950 font-game text-xs sm:text-sm">
+            HASIL AKHIR PUTARAN 1 • SESI PENYISIHAN LIVE
+          </span>
+          <h2 id="prelim-res-heading" class="font-game text-3xl sm:text-4xl">🎯 3 Tim Terbaik Lolos ke Putaran Final!</h2>
+          <p id="prelim-res-sub" class="text-indigo-200 text-xs sm:text-sm max-w-2xl mx-auto">
+            Tiga peringkat teratas secara otomatis dikunci sebagai <strong>Tim A, Tim B, dan Tim C</strong> pada Putaran 2 (Sesi Final: 15 Soal Wajib Paralel + 10 Soal Rebutan).
+          </p>
+        </div>
+
+        <!-- Participant Personal Finish Card (Shown only on Participant Device) -->
+        <div id="participant-finish-card" class="hidden max-w-md mx-auto bg-white text-slate-900 rounded-3xl p-6 text-center shadow-xl border-4 border-amber-300 space-y-2">
+          <div class="text-4xl">🏁</div>
+          <div class="text-xs font-extrabold uppercase text-violet-700">Babak Penyisihan Selesai</div>
+          <div id="participant-finish-team" class="font-game text-2xl text-slate-900"></div>
+          <div id="participant-finish-score" class="font-mono font-extrabold text-3xl text-emerald-600"></div>
+          <p class="text-xs text-slate-600 pt-1">Terima kasih telah berpartisipasi! Pengumuman 3 tim finalis akan disampaikan langsung oleh panitia.</p>
+        </div>
+
+        <!-- Panitia Top 3 & Full Standings -->
+        <div id="panitia-prelim-results-body" class="space-y-6">
+          <div id="prelim-top3-cards" class="grid grid-cols-1 md:grid-cols-3 gap-4 max-w-4xl mx-auto"></div>
+
+          <div class="max-w-4xl mx-auto bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/15 overflow-x-auto">
+            <table class="w-full text-left text-xs sm:text-sm">
+              <thead class="text-amber-300 border-b border-white/15">
+                <tr>
+                  <th class="py-2 px-3">Peringkat</th>
+                  <th class="py-2 px-3">Nama Tim</th>
+                  <th class="py-2 px-3">ID Gawai</th>
+                  <th class="py-2 px-3 text-center">Benar (dari 10)</th>
+                  <th class="py-2 px-3 text-right">Total Skor</th>
+                  <th class="py-2 px-3 text-center">Status</th>
+                </tr>
+              </thead>
+              <tbody id="prelim-full-standings" class="divide-y divide-white/10"></tbody>
+            </table>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <button onclick="proceedTop3ToFinal()" class="btn-3d px-7 py-4 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-game text-base sm:text-lg shadow-xl">
+              🏆 Lanjut Putaran 2: Sesi Final (Top 3) →
+            </button>
+            <button onclick="goHome()" class="px-5 py-3.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs sm:text-sm">
+              🏠 Kembali ke Lobby Panitia
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: ACTIVE FINAL GAME ARENA ==================== -->
+    <section id="view-arena" class="hidden space-y-4 animate-pop">
+
+      <!-- Stage Status Banner (Wajib vs Rebutan + Timer + Navigator) -->
+      <div class="glass-panel rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="arena-grade-badge" class="px-3 py-1 rounded-xl bg-violet-600 text-white font-game text-xs sm:text-sm">
+            PUTARAN 2 • SESI FINAL
+          </span>
+          <span id="arena-phase-badge" class="px-3 py-1 rounded-xl bg-sky-100 text-sky-800 border border-sky-300 font-extrabold text-xs sm:text-sm">
+            🎯 SOAL WAJIB TIM (1–15)
+          </span>
+          <span id="arena-qnum-badge" class="px-3 py-1 rounded-xl bg-slate-900 text-white font-mono font-bold text-xs sm:text-sm">
+            Soal 1 / 25
+          </span>
+        </div>
+
+        <!-- Timer Bar -->
+        <div id="arena-timer-wrap" class="flex items-center gap-2.5 bg-slate-100 px-3.5 py-1.5 rounded-2xl border border-slate-200">
+          <span class="text-sm">⏱️</span>
+          <div class="w-24 sm:w-36 h-2.5 bg-slate-300 rounded-full overflow-hidden">
+            <div id="arena-timer-bar" class="h-full bg-emerald-500 transition-all duration-500" style="width: 100%"></div>
+          </div>
+          <span id="arena-timer-text" class="font-mono font-extrabold text-sm text-slate-800">60s</span>
+        </div>
+
+        <!-- Quick Question Dots -->
+        <div id="arena-dots" class="flex flex-wrap items-center gap-1">
+        </div>
+      </div>
+
+      <!-- Active Answering Team / Buzzer Control Bar -->
+      <div id="team-control-banner" class="rounded-3xl p-4 border-2 transition-all shadow-sm">
+      </div>
+
+      <!-- Main Question Card -->
+      <div class="bg-white rounded-3xl border-2 border-slate-200 p-5 sm:p-7 shadow-md space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="q-topic-tag" class="px-3 py-1 rounded-xl bg-indigo-50 text-indigo-700 font-bold text-xs border border-indigo-200">
+              Materi
+            </span>
+            <span id="q-type-tag" class="px-3 py-1 rounded-xl bg-fuchsia-50 text-fuchsia-700 font-bold text-xs border border-fuchsia-200">
+              Pilihan Ganda
+            </span>
+          </div>
+          <span id="q-points-info" class="text-xs font-extrabold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-xl border border-emerald-200">
+            Benar: +100 | Salah: 0
+          </span>
+        </div>
+
+        <!-- Context & Visual Container -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+          <div id="q-visual-slot" class="hidden lg:col-span-5 bg-slate-50 border-2 border-slate-200/80 rounded-2xl p-3 flex flex-col items-center justify-center overflow-x-auto">
+          </div>
+          <div id="q-text-slot" class="lg:col-span-12 space-y-3">
+            <div id="q-context" class="hidden text-xs sm:text-sm text-slate-600 bg-amber-50/80 border-l-4 border-amber-400 p-3.5 rounded-r-xl leading-relaxed"></div>
+            <div id="q-prompt" class="text-base sm:text-xl font-bold text-slate-900 leading-relaxed"></div>
+          </div>
+        </div>
+
+        <!-- Interactive Answer Input Area -->
+        <div id="q-options-area" class="pt-1">
+        </div>
+
+        <!-- Bottom Action Bar (NO STEAL / LEMPAR SOAL BUTTON) -->
+        <div class="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <button id="btn-prev-q" onclick="prevQuestion()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm disabled:opacity-40">
+              ← Soal Sebelumnya
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button id="btn-submit-ans" onclick="evaluateAnswer()" class="btn-3d px-6 py-3 rounded-2xl bg-violet-600 hover:bg-violet-700 text-white font-extrabold text-sm shadow-md">
+              ✔ Kunci Jawaban Tim
+            </button>
+            <button id="btn-next-q" onclick="nextQuestion()" class="btn-3d px-6 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm shadow-md">
+              Lanjut Soal Berikutnya →
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Explanation & Result Box (Shown after answer evaluated) -->
+      <div id="q-result-box" class="hidden rounded-3xl border-2 p-5 sm:p-6 shadow-md space-y-3 animate-pop">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span id="res-emoji" class="text-3xl">🎉</span>
+            <div>
+              <h4 id="res-heading" class="font-game text-lg sm:text-xl"></h4>
+              <p id="res-sub" class="text-xs sm:text-sm font-semibold"></p>
+            </div>
+          </div>
+          <span id="res-score-delta" class="font-mono font-extrabold text-base px-3.5 py-1.5 rounded-xl"></span>
+        </div>
+        <div class="bg-white/95 rounded-2xl p-4 border border-slate-200 space-y-1.5">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-violet-700">Kunci Jawaban & Pembahasan Numerasi:</div>
+          <div id="res-key" class="text-sm font-extrabold text-slate-900"></div>
+          <div id="res-explanation" class="text-xs sm:text-sm text-slate-700 leading-relaxed pt-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: PODIUM & FINAL STANDINGS ==================== -->
+    <section id="view-podium" class="hidden space-y-6 animate-pop">
+      <div class="bg-gradient-to-br from-indigo-900 via-violet-900 to-purple-950 text-white rounded-3xl p-6 sm:p-10 shadow-2xl text-center space-y-8 relative overflow-hidden">
+        <div class="space-y-2">
+          <span id="podium-round-badge" class="inline-block px-4 py-1 rounded-full bg-amber-400 text-slate-950 font-game text-xs sm:text-sm tracking-wide">
+            HASIL AKHIR PUTARAN 2: GRAND FINAL
+          </span>
+          <h2 class="font-game text-3xl sm:text-5xl text-white">🏆 PODIUM JUARA LCC NUMERASI</h2>
+          <p class="text-violet-200 text-sm">Selamat kepada seluruh tim atas kerja sama dan ketajaman bernalar matematika dalam kehidupan sehari-hari!</p>
+        </div>
+
+        <!-- 3-Tier Visual Podium -->
+        <div id="podium-stage" class="max-w-3xl mx-auto grid grid-cols-3 gap-3 sm:gap-5 items-end pt-6">
+        </div>
+
+        <!-- Detailed Team Stats Table -->
+        <div class="max-w-3xl mx-auto bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/15 overflow-x-auto">
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead class="text-violet-200 border-b border-white/15">
+              <tr>
+                <th class="py-2 px-3">Peringkat</th>
+                <th class="py-2 px-3">Nama Tim</th>
+                <th class="py-2 px-3 text-center">Benar</th>
+                <th class="py-2 px-3 text-center">Salah</th>
+                <th class="py-2 px-3 text-right">Total Skor</th>
+              </tr>
+            </thead>
+            <tbody id="podium-stats-body" class="divide-y divide-white/10">
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Home Button -->
+        <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <button onclick="goHome()" class="btn-3d px-6 py-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm sm:text-base shadow-lg">
+            🏠 Kembali ke Lobby Panitia
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Banner -->
+  <div id="toast-msg" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white font-bold text-xs sm:text-sm px-5 py-3 rounded-2xl shadow-2xl border border-slate-700">
+  </div>
+
+  <script>
+    /* ============================================================================
+       1. SYNTHESIZED SOUND EFFECTS (WEB AUDIO API)
+       ============================================================================ */
+    const SoundFX = (() => {
+      let enabled = true;
+      let ctx = null;
+      function getCtx() {
+        if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (ctx.state === 'suspended') ctx.resume();
+        return ctx;
+      }
+      function playTone(freq, type = 'sine', duration = 0.18, delay = 0, vol = 0.15) {
+        if (!enabled) return;
+        try {
+          const ac = getCtx();
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, ac.currentTime + delay);
+          gain.gain.setValueAtTime(vol, ac.currentTime + delay);
+          gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + delay + duration);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(ac.currentTime + delay);
+          osc.stop(ac.currentTime + delay + duration);
+        } catch (e) {}
+      }
+      return {
+        toggle() { enabled = !enabled; return enabled; },
+        buzzer() { playTone(520, 'sawtooth', 0.12, 0, 0.2); playTone(780, 'square', 0.22, 0.08, 0.2); },
+        correct() { playTone(523.25, 'triangle', 0.14, 0, 0.2); playTone(659.25, 'triangle', 0.14, 0.1, 0.2); playTone(783.99, 'triangle', 0.25, 0.2, 0.22); },
+        wrong() { playTone(220, 'sawtooth', 0.22, 0, 0.2); playTone(165, 'sawtooth', 0.32, 0.18, 0.2); },
+        fanfare() {
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => playTone(f, 'triangle', 0.24, idx * 0.12, 0.22));
+        }
+      };
+    })();
+
+    function toggleSound() {
+      const on = SoundFX.toggle();
+      document.getElementById('btn-sound-toggle').textContent = on ? '🔊' : '🔇';
+      showToast(on ? '🔊 Efek suara diaktifkan' : '🔇 Efek suara dimatikan');
+    }
+
+    /* ============================================================================
+       2. SVG & TABLE VISUAL GENERATORS FOR EVERYDAY CONTEXTUAL NUMERACY
+       ============================================================================ */
+    function htmlTable(headers, rows) {
+      return `
+        <table class="w-full text-xs sm:text-sm border-collapse rounded-xl overflow-hidden shadow-xs bg-white">
+          <thead class="bg-indigo-600 text-white font-bold">
+            <tr>${headers.map(h => `<th class="px-3 py-2 text-center border border-indigo-500">${h}</th>`).join('')}</tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200">
+            ${rows.map((r, ri) => `
+              <tr class="${ri % 2 === 0 ? 'bg-white' : 'bg-slate-50'}">
+                ${r.map(c => `<td class="px-3 py-2 text-center font-semibold text-slate-800 border border-slate-200">${c}</td>`).join('')}
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function svgRect(topLabel, rightLabel, centerLabel) {
+      return `
+        <svg viewBox="0 0 280 155" class="w-full max-w-[260px] h-auto">
+          <rect x="40" y="34" width="165" height="86" rx="8" fill="#e0e7ff" stroke="#4f46e5" stroke-width="2.5" />
+          <text x="122" y="24" text-anchor="middle" font-size="12" font-weight="700" fill="#1e1b4b">${topLabel}</text>
+          <text x="214" y="81" text-anchor="start" font-size="12" font-weight="700" fill="#1e1b4b">${rightLabel}</text>
+          <text x="122" y="81" text-anchor="middle" font-size="12" font-weight="800" fill="#312e81">${centerLabel}</text>
+        </svg>
+      `;
+    }
+
+    function svgBalance(leftLabel, rightLabel) {
+      return `
+        <svg viewBox="0 0 290 155" class="w-full max-w-[270px] h-auto">
+          <polygon points="145,72 125,138 165,138" fill="#64748b" />
+          <rect x="95" y="138" width="100" height="10" rx="4" fill="#334155" />
+          <line x1="42" y1="68" x2="248" y2="68" stroke="#0f172a" stroke-width="4" stroke-linecap="round" />
+          <circle cx="145" cy="68" r="6" fill="#f59e0b" />
+          <rect x="26" y="28" width="84" height="36" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2" />
+          <text x="68" y="50" text-anchor="middle" font-size="11" font-weight="800" fill="#1e3a8a">${leftLabel}</text>
+          <rect x="180" y="28" width="84" height="36" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="2" />
+          <text x="222" y="50" text-anchor="middle" font-size="11" font-weight="800" fill="#78350f">${rightLabel}</text>
+        </svg>
+      `;
+    }
+
+    function svgBarChart(title, labels, values, unit = "") {
+      const maxVal = Math.max(...values, 1);
+      const W = 290, H = 185, padL = 32, padB = 34, padT = 26;
+      const chartW = W - padL - 16;
+      const chartH = H - padT - padB;
+      const barW = Math.min(34, (chartW / labels.length) * 0.62);
+      const step = chartW / labels.length;
+      const colors = ["#4f46e5", "#0ea5e9", "#10b981", "#f59e0b", "#ec4899"];
+
+      return `
+        <svg viewBox="0 0 ${W} ${H}" class="w-full max-w-[285px] h-auto bg-white rounded-xl border border-slate-200">
+          <text x="${W / 2}" y="16" text-anchor="middle" font-size="11" font-weight="800" fill="#1e1b4b">${title}</text>
+          <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + chartH}" stroke="#64748b" stroke-width="1.5" />
+          <line x1="${padL}" y1="${padT + chartH}" x2="${W - 10}" y2="${padT + chartH}" stroke="#64748b" stroke-width="1.5" />
+          ${labels.map((lbl, i) => {
+            const bh = (values[i] / maxVal) * (chartH - 12);
+            const x = padL + i * step + (step - barW) / 2;
+            const y = padT + chartH - bh;
+            return `
+              <rect x="${x}" y="${y}" width="${barW}" height="${bh}" rx="4" fill="${colors[i % colors.length]}" />
+              <text x="${x + barW / 2}" y="${y - 4}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0f172a">${values[i]}${unit}</text>
+              <text x="${x + barW / 2}" y="${padT + chartH + 13}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#334155">${lbl}</text>
+            `;
+          }).join('')}
+        </svg>
+      `;
+    }
+
+    function svgBox3D(pLabel, lLabel, tLabel) {
+      return `
+        <svg viewBox="0 0 280 165" class="w-full max-w-[260px] h-auto">
+          <polygon points="50,60 155,60 185,35 80,35" fill="#c7d2fe" stroke="#4f46e5" stroke-width="2" />
+          <rect x="50" y="60" width="105" height="65" fill="#e0e7ff" stroke="#4f46e5" stroke-width="2" />
+          <polygon points="155,60 185,35 185,100 155,125" fill="#a5b4fc" stroke="#4f46e5" stroke-width="2" />
+          <text x="102" y="142" text-anchor="middle" font-size="11" font-weight="800" fill="#1e1b4b">${pLabel}</text>
+          <text x="180" y="122" text-anchor="start" font-size="11" font-weight="800" fill="#1e1b4b">${lLabel}</text>
+          <text x="192" y="72" text-anchor="start" font-size="11" font-weight="800" fill="#1e1b4b">${tLabel}</text>
+        </svg>
+      `;
+    }
+
+    /* ============================================================================
+       3. BANK OF 35 EVERYDAY NUMERACY QUESTIONS
+       ============================================================================ */
+    const QUESTION_BANK = {
+      penyisihan: [
+        {
+          id: 1, topic: "Bilangan Bulat", type: "PG",
+          context: "Suhu di dalam ruang pendingin (freezer) toko es krim mula-mula -8°C. Karena pintu dibuka saat menata barang, suhunya naik 5°C.",
+          prompt: "Suhu di dalam ruang pendingin tersebut sekarang adalah ....",
+          options: ["-13°C", "-3°C", "3°C", "13°C"],
+          answer: 1, keyText: "B. -3°C",
+          explanation: "Suhu mula-mula -8°C naik 5°C berarti -8 + 5 = -3°C."
+        },
+        {
+          id: 2, topic: "Aljabar", type: "PG",
+          context: "Ibu membeli 3 kantong apel dan 4 buah apel di pasar (x menyatakan banyak apel dalam 1 kantong). Di rumah, 1 kantong apel dan 2 buah apel dibagikan kepada tetangga.",
+          prompt: "Sisa apel milik Ibu dalam bentuk aljabar adalah ....",
+          options: ["2x + 2", "2x + 6", "4x + 2", "2x - 2"],
+          answer: 0, keyText: "A. 2x + 2",
+          explanation: "(3x + 4) - (x + 2) = (3x - x) + (4 - 2) = 2x + 2."
+        },
+        {
+          id: 3, topic: "Geometri", type: "PG",
+          context: "Pak Anton akan memasang pagar kawat mengelilingi kebun sayur berbentuk persegi panjang seperti gambar berikut.",
+          visual: svgRect("Panjang = 12 m", "Lebar = 8 m", "Kebun Sayur"),
+          prompt: "Panjang minimal kawat pagar yang dibutuhkan Pak Anton untuk satu kali putaran adalah ....",
+          options: ["20 meter", "32 meter", "40 meter", "96 meter"],
+          answer: 2, keyText: "C. 40 meter",
+          explanation: "Keliling persegi panjang = 2 × (12 + 8) = 2 × 20 = 40 meter."
+        },
+        {
+          id: 4, topic: "Statistika", type: "PG",
+          context: "Diagram batang berikut menunjukkan jumlah gelas es teh yang terjual di kantin sekolah selama 4 hari.",
+          visual: svgBarChart("Penjualan Es Teh (Gelas)", ["Senin", "Selasa", "Rabu", "Kamis"], [20, 30, 25, 45], ""),
+          prompt: "Rata-rata penjualan es teh per hari selama 4 hari tersebut adalah ....",
+          options: ["25 gelas", "30 gelas", "35 gelas", "40 gelas"],
+          answer: 1, keyText: "B. 30 gelas",
+          explanation: "Rata-rata = (20 + 30 + 25 + 45) : 4 = 120 : 4 = 30 gelas."
+        },
+        {
+          id: 5, topic: "Bilangan Bulat", type: "PG",
+          context: "Dalam lomba cerdas cermat, setiap jawaban benar mendapat skor +4, salah mendapat skor -1, dan tidak dijawab mendapat skor 0.",
+          prompt: "Jika Tim Melati menjawab 15 soal benar, 3 soal salah, dan 2 soal tidak dijawab, maka total skor Tim Melati adalah ....",
+          options: ["55", "57", "60", "63"],
+          answer: 1, keyText: "B. 57",
+          explanation: "Total skor = (15 × 4) + (3 × -1) + (2 × 0) = 60 - 3 + 0 = 57."
+        },
+        {
+          id: 6, topic: "Aljabar", type: "PG",
+          context: "Harga 1 buku tulis adalah Rp4.000. Rina membeli beberapa buku tulis dan 1 pulpen seharga Rp3.000 dengan total pembayaran Rp19.000.",
+          prompt: "Banyak buku tulis yang dibeli Rina adalah ....",
+          options: ["3 buku", "4 buku", "5 buku", "6 buku"],
+          answer: 1, keyText: "B. 4 buku",
+          explanation: "4.000x + 3.000 = 19.000 → 4.000x = 16.000 → x = 4 buku."
+        },
+        {
+          id: 7, topic: "Geometri", type: "PG",
+          context: "Sebuah bak mandi berbentuk balok memiliki ukuran seperti pada gambar berikut.",
+          visual: svgBox3D("p = 100 cm", "l = 50 cm", "t = 60 cm"),
+          prompt: "Volume air maksimal yang dapat ditampung bak mandi tersebut (1 liter = 1.000 cm³) adalah ....",
+          options: ["30 liter", "150 liter", "300 liter", "3.000 liter"],
+          answer: 2, keyText: "C. 300 liter",
+          explanation: "Volume = 100 × 50 × 60 = 300.000 cm³ = 300 liter."
+        },
+        {
+          id: 8, topic: "Statistika", type: "PG",
+          context: "Berikut adalah data ukuran sepatu 7 siswa anggota tim basket: 38, 40, 39, 41, 40, 38, 40.",
+          prompt: "Modus (ukuran sepatu yang paling banyak dipakai) dari data tersebut adalah ....",
+          options: ["38", "39", "40", "41"],
+          answer: 2, keyText: "C. 40",
+          explanation: "Ukuran 40 muncul sebanyak 3 kali (paling sering), sehingga modusnya adalah 40."
+        },
+        {
+          id: 9, topic: "Aljabar", type: "PG",
+          context: "Perhatikan tabel daftar harga paket sarapan di Kantin Sehat berikut.",
+          visual: htmlTable(["Paket", "Menu", "Harga"], [["Paket Hemat", "2 Roti + 1 Susu", "Rp11.000"], ["Paket Kenyang", "3 Roti + 1 Susu", "Rp15.000"]]),
+          prompt: "Berdasarkan daftar harga paket tersebut, harga 1 buah roti adalah ....",
+          options: ["Rp3.000", "Rp4.000", "Rp5.000", "Rp6.000"],
+          answer: 1, keyText: "B. Rp4.000",
+          explanation: "Selisih Paket Kenyang dan Paket Hemat adalah 1 roti = Rp15.000 - Rp11.000 = Rp4.000."
+        },
+        {
+          id: 10, topic: "Geometri", type: "PG",
+          context: "Lantai ruang tamu berukuran 4 meter × 3 meter akan dipasangi ubin keramik berbentuk persegi berukuran 50 cm × 50 cm.",
+          prompt: "Banyaknya ubin keramik yang dibutuhkan untuk menutup seluruh lantai ruang tamu adalah ....",
+          options: ["24 ubin", "36 ubin", "48 ubin", "60 ubin"],
+          answer: 2, keyText: "C. 48 ubin",
+          explanation: "Luas lantai = 400 cm × 300 cm = 120.000 cm². Luas 1 ubin = 50 × 50 = 2.500 cm². Banyak ubin = 120.000 : 2.500 = 48 ubin."
+        }
+      ],
+
+      final: [
+        {
+          id: 1, topic: "Bilangan Bulat", type: "PG",
+          context: "Saldo tabungan digital Budi mula-mula Rp50.000. Ia membeli pulsa Rp15.000, lalu mendapat transfer uang saku Rp25.000.",
+          prompt: "[Wajib Tim A] Saldo tabungan digital Budi sekarang adalah ....",
+          options: ["Rp40.000", "Rp50.000", "Rp60.000", "Rp90.000"],
+          answer: 2, keyText: "C. Rp60.000",
+          explanation: "50.000 - 15.000 + 25.000 = Rp60.000."
+        },
+        {
+          id: 2, topic: "Bilangan Bulat", type: "PG",
+          context: "Saldo tabungan digital Sari mula-mula Rp40.000. Ia membeli kuota internet Rp20.000, lalu mendapat kiriman hadiah Rp35.000.",
+          prompt: "[Wajib Tim B] Saldo tabungan digital Sari sekarang adalah ....",
+          options: ["Rp45.000", "Rp55.000", "Rp65.000", "Rp95.000"],
+          answer: 1, keyText: "B. Rp55.000",
+          explanation: "40.000 - 20.000 + 35.000 = Rp55.000."
+        },
+        {
+          id: 3, topic: "Bilangan Bulat", type: "PG",
+          context: "Saldo tabungan digital Andi mula-mula Rp60.000. Ia membayar jajan Rp25.000, lalu mendapat uang saku tambahan Rp30.000.",
+          prompt: "[Wajib Tim C] Saldo tabungan digital Andi sekarang adalah ....",
+          options: ["Rp55.000", "Rp65.000", "Rp75.000", "Rp115.000"],
+          answer: 1, keyText: "B. Rp65.000",
+          explanation: "60.000 - 25.000 + 30.000 = Rp65.000."
+        },
+        {
+          id: 4, topic: "Aljabar", type: "ISIAN",
+          context: "Perhatikan gambar timbangan bahan kue dalam keadaan seimbang berikut (x adalah berat 1 bungkus tepung).",
+          visual: svgBalance("2x + 3 kg", "11 kg"),
+          prompt: "[Wajib Tim A] Berapakah berat 1 bungkus tepung (nilai x dalam kg)?",
+          answer: ["4", "4kg"], keyText: "4",
+          explanation: "2x + 3 = 11 → 2x = 8 → x = 4 kg."
+        },
+        {
+          id: 5, topic: "Aljabar", type: "ISIAN",
+          context: "Perhatikan gambar timbangan paket gula dalam keadaan seimbang berikut (x adalah berat 1 bungkus gula).",
+          visual: svgBalance("3x + 2 kg", "14 kg"),
+          prompt: "[Wajib Tim B] Berapakah berat 1 bungkus gula (nilai x dalam kg)?",
+          answer: ["4", "4kg"], keyText: "4",
+          explanation: "3x + 2 = 14 → 3x = 12 → x = 4 kg."
+        },
+        {
+          id: 6, topic: "Aljabar", type: "ISIAN",
+          context: "Perhatikan gambar timbangan kotak buah dalam keadaan seimbang berikut (x adalah berat 1 kotak jeruk).",
+          visual: svgBalance("4x + 1 kg", "17 kg"),
+          prompt: "[Wajib Tim C] Berapakah berat 1 kotak jeruk (nilai x dalam kg)?",
+          answer: ["4", "4kg"], keyText: "4",
+          explanation: "4x + 1 = 17 → 4x = 16 → x = 4 kg."
+        },
+        {
+          id: 7, topic: "Geometri", type: "PG",
+          context: "Sebuah taman bunga berbentuk persegi panjang berukuran 10 m × 6 m. Di tengah taman dibuat kolam berbentuk persegi dengan sisi 3 m.",
+          visual: svgRect("Taman: 10 m", "Lebar: 6 m", "Kolam: 3m × 3m"),
+          prompt: "[Wajib Tim A] Luas area taman yang ditanami bunga (di luar kolam) adalah ....",
+          options: ["48 m²", "51 m²", "54 m²", "60 m²"],
+          answer: 1, keyText: "B. 51 m²",
+          explanation: "Luas taman = 10 × 6 = 60 m². Luas kolam = 3 × 3 = 9 m². Luas bunga = 60 - 9 = 51 m²."
+        },
+        {
+          id: 8, topic: "Geometri", type: "PG",
+          context: "Sebuah halaman rumah berbentuk persegi panjang berukuran 12 m × 5 m. Di tengah halaman dibuat kolam ikan berbentuk persegi dengan sisi 4 m.",
+          visual: svgRect("Halaman: 12 m", "Lebar: 5 m", "Kolam: 4m × 4m"),
+          prompt: "[Wajib Tim B] Luas sisa halaman rumah di luar kolam ikan adalah ....",
+          options: ["40 m²", "44 m²", "48 m²", "60 m²"],
+          answer: 1, keyText: "B. 44 m²",
+          explanation: "Luas halaman = 12 × 5 = 60 m². Luas kolam = 4 × 4 = 16 m². Sisa = 60 - 16 = 44 m²."
+        },
+        {
+          id: 9, topic: "Geometri", type: "PG",
+          context: "Sebuah pekarangan berbentuk persegi panjang berukuran 9 m × 7 m. Di tengah pekarangan dibuat gazebo berbentuk persegi dengan sisi 3 m.",
+          visual: svgRect("Pekarangan: 9 m", "Lebar: 7 m", "Gazebo: 3m × 3m"),
+          prompt: "[Wajib Tim C] Luas pekarangan terbuka di luar gazebo adalah ....",
+          options: ["51 m²", "54 m²", "57 m²", "63 m²"],
+          answer: 1, keyText: "B. 54 m²",
+          explanation: "Luas pekarangan = 9 × 7 = 63 m². Luas gazebo = 3 × 3 = 9 m². Sisa = 63 - 9 = 54 m²."
+        },
+        {
+          id: 10, topic: "Statistika", type: "KATEGORI",
+          context: "Tabel berikut menunjukkan nilai ulangan harian Matematika dari 5 siswa.",
+          visual: htmlTable(["Nama", "Nilai"], [["Dina", "80"], ["Eko", "70"], ["Fani", "90"], ["Gilang", "80"], ["Hana", "80"]]),
+          prompt: "[Wajib Tim A] Tentukan BENAR atau SALAH untuk pernyataan berdasarkan tabel nilai tersebut!",
+          statements: [
+            "Modus (nilai yang paling sering muncul) adalah 80.",
+            "Rata-rata (mean) nilai kelima siswa tersebut adalah 80.",
+            "Selisih nilai tertinggi dan terendah adalah 20."
+          ],
+          answer: [true, true, true], keyText: "1. Benar | 2. Benar | 3. Benar",
+          explanation: "Modus = 80 (muncul 3 kali). Mean = 400 : 5 = 80. Jangkauan = 90 - 70 = 20."
+        },
+        {
+          id: 11, topic: "Statistika", type: "KATEGORI",
+          context: "Tabel berikut menunjukkan jumlah buku yang dibaca oleh 5 siswa dalam sebulan.",
+          visual: htmlTable(["Nama", "Jumlah Buku"], [["Raka", "4"], ["Sinta", "6"], ["Tono", "5"], ["Umi", "5"], ["Vino", "5"]]),
+          prompt: "[Wajib Tim B] Tentukan BENAR atau SALAH untuk pernyataan berdasarkan tabel tersebut!",
+          statements: [
+            "Modus jumlah buku yang dibaca adalah 5 buku.",
+            "Rata-rata (mean) buku yang dibaca kelima siswa adalah 5 buku.",
+            "Total seluruh buku yang dibaca kelima siswa adalah 30 buku."
+          ],
+          answer: [true, true, false], keyText: "1. Benar | 2. Benar | 3. Salah",
+          explanation: "Modus = 5 (Benar). Mean = 25 : 5 = 5 (Benar). Total buku = 25 ≠ 30 (Salah)."
+        },
+        {
+          id: 12, topic: "Statistika", type: "KATEGORI",
+          context: "Tabel berikut menunjukkan waktu tempuh (menit) perjalanan ke sekolah dari 5 siswa.",
+          visual: htmlTable(["Nama", "Waktu (Menit)"], [["Adi", "15"], ["Bela", "20"], ["Cici", "15"], ["Dodi", "25"], ["Elisa", "15"]]),
+          prompt: "[Wajib Tim C] Tentukan BENAR atau SALAH untuk pernyataan berdasarkan tabel tersebut!",
+          statements: [
+            "Modus waktu tempuh perjalanan siswa adalah 15 menit.",
+            "Rata-rata (mean) waktu tempuh kelima siswa adalah 18 menit.",
+            "Selisih waktu tempuh paling lama dan paling cepat adalah 10 menit."
+          ],
+          answer: [true, true, true], keyText: "1. Benar | 2. Benar | 3. Benar",
+          explanation: "Modus = 15 (Benar). Mean = 90 : 5 = 18 menit (Benar). Selisih = 25 - 15 = 10 menit (Benar)."
+        },
+        {
+          id: 13, topic: "Aljabar", type: "PGK",
+          context: "Tarif sewa sepeda di taman kota adalah Rp5.000 untuk biaya awal ditambah Rp3.000 per jam pemakaian.",
+          prompt: "[Wajib Tim A] Pilihlah SEMUA pernyataan yang benar mengenai biaya sewa sepeda tersebut!",
+          options: [
+            "Jika menyewa selama t jam, total biayanya adalah 5.000 + 3.000t.",
+            "Biaya menyewa sepeda selama 3 jam adalah Rp14.000.",
+            "Dengan uang Rp20.000, pengunjung dapat menyewa selama 6 jam."
+          ],
+          answer: [0, 1], keyText: "Pernyataan 1 dan 2 benar",
+          explanation: "Rumus: 5.000 + 3.000t (Benar). Untuk 3 jam = 5.000 + 9.000 = Rp14.000 (Benar). Untuk 6 jam butuh Rp23.000 (Salah)."
+        },
+        {
+          id: 14, topic: "Aljabar", type: "PGK",
+          context: "Tarif parkir mobil di pusat perbelanjaan adalah Rp4.000 untuk jam pertama (biaya tetap) ditambah Rp2.000 untuk setiap jam berikutnya.",
+          prompt: "[Wajib Tim B] Pilihlah SEMUA pernyataan yang benar mengenai tarif parkir mobil tersebut!",
+          options: [
+            "Biaya parkir selama 2 jam adalah Rp6.000.",
+            "Biaya parkir selama 4 jam adalah Rp10.000.",
+            "Jika membayar Rp12.000, mobil diparkir selama 6 jam."
+          ],
+          answer: [0, 1], keyText: "Pernyataan 1 dan 2 benar",
+          explanation: "2 jam = 4.000 + 2.000(1) = Rp6.000 (Benar). 4 jam = 4.000 + 2.000(3) = Rp10.000 (Benar). Rp12.000 untuk 5 jam (Salah)."
+        },
+        {
+          id: 15, topic: "Aljabar", type: "PGK",
+          context: "Biaya cetak foto di kios adalah Rp2.000 per lembar ditambah biaya cetak bingkai Rp6.000.",
+          prompt: "[Wajib Tim C] Pilihlah SEMUA pernyataan yang benar mengenai biaya cetak foto tersebut!",
+          options: [
+            "Untuk mencetak n lembar foto dengan bingkai, biayanya 2.000n + 6.000.",
+            "Biaya mencetak 5 lembar foto dengan bingkai adalah Rp16.000.",
+            "Dengan uang Rp20.000, pembeli mendapat 8 lembar foto dengan bingkai."
+          ],
+          answer: [0, 1], keyText: "Pernyataan 1 dan 2 benar",
+          explanation: "Rumus 2.000n + 6.000 (Benar). 5 lembar = 10.000 + 6.000 = Rp16.000 (Benar). 8 lembar butuh Rp22.000 (Salah)."
+        },
+        {
+          id: 16, topic: "Bilangan Bulat", type: "ISIAN",
+          prompt: "Suhu udara di puncak gunung pada pagi hari adalah -3°C. Pada siang hari suhunya naik 11°C, lalu pada malam hari turun 6°C. Berapa °C suhu udara pada malam hari?",
+          answer: ["2", "2°c"], keyText: "2",
+          explanation: "-3 + 11 - 6 = 2°C."
+        },
+        {
+          id: 17, topic: "Geometri", type: "PG",
+          context: "Sebuah taman berbentuk segitiga sama sisi memiliki panjang sisi 15 meter.",
+          prompt: "Jika sekeliling taman akan ditanami pohon pucuk merah dengan jarak antar pohon 3 meter, banyak pohon yang dibutuhkan adalah ....",
+          options: ["12 pohon", "15 pohon", "18 pohon", "45 pohon"],
+          answer: 1, keyText: "B. 15 pohon",
+          explanation: "Keliling segitiga = 3 × 15 = 45 meter. Banyak pohon = 45 : 3 = 15 pohon."
+        },
+        {
+          id: 18, topic: "Aljabar", type: "PG",
+          prompt: "Umur Ibu sekarang 3 kali umur Riko. Jika jumlah umur Ibu dan Riko adalah 48 tahun, maka umur Riko sekarang adalah ....",
+          options: ["10 tahun", "12 tahun", "14 tahun", "16 tahun"],
+          answer: 1, keyText: "B. 12 tahun",
+          explanation: "3r + r = 48 → 4r = 48 → r = 12 tahun."
+        },
+        {
+          id: 19, topic: "Statistika", type: "ISIAN",
+          context: "Data berat badan (dalam kg) 5 siswa adalah: 42, 45, 40, 48, 44.",
+          prompt: "Berapakah median (nilai tengah setelah data diurutkan) dari berat badan kelima siswa tersebut?",
+          answer: ["44", "44kg"], keyText: "44",
+          explanation: "Urutan data: 40, 42, 44, 45, 48. Nilai tengahnya adalah 44 kg."
+        },
+        {
+          id: 20, topic: "Geometri", type: "ISIAN",
+          context: "Sebuah kolam renang anak berbentuk persegi panjang memiliki luas 48 m² dan panjang 8 meter.",
+          prompt: "Berapakah keliling kolam renang anak tersebut (dalam meter)?",
+          answer: ["28", "28m", "28 meter"], keyText: "28",
+          explanation: "Lebar = 48 : 8 = 6 meter. Keliling = 2 × (8 + 6) = 28 meter."
+        },
+        {
+          id: 21, topic: "Statistika", type: "KATEGORI",
+          context: "Diagram batang berikut mencatat penjualan buku tulis di koperasi selama 4 hari.",
+          visual: svgBarChart("Penjualan Buku (Buah)", ["Sen", "Sel", "Rab", "Kam"], [15, 25, 20, 40], ""),
+          prompt: "Tentukan BENAR atau SALAH untuk pernyataan berdasarkan diagram tersebut!",
+          statements: [
+            "Penjualan tertinggi terjadi pada hari Kamis sebanyak 40 buku.",
+            "Kenaikan penjualan dari hari Senin ke Selasa adalah 10 buku.",
+            "Total penjualan buku selama 4 hari adalah 100 buku."
+          ],
+          answer: [true, true, true], keyText: "1. Benar | 2. Benar | 3. Benar",
+          explanation: "Tertinggi Kamis = 40 (Benar). Kenaikan Sen-Sel = 25 - 15 = 10 (Benar). Total = 15+25+20+40 = 100 (Benar)."
+        },
+        {
+          id: 22, topic: "Aljabar", type: "PG",
+          prompt: "Harga 2 bungkus nasi goreng dan 1 gelas es jeruk adalah Rp32.000. Jika harga 1 gelas es jeruk adalah Rp6.000, maka harga 1 bungkus nasi goreng adalah ....",
+          options: ["Rp12.000", "Rp13.000", "Rp14.000", "Rp15.000"],
+          answer: 1, keyText: "B. Rp13.000",
+          explanation: "2n + 6.000 = 32.000 → 2n = 26.000 → n = Rp13.000."
+        },
+        {
+          id: 23, topic: "Bilangan Bulat", type: "ISIAN",
+          prompt: "Ibu membeli 3 kg jeruk seharga Rp18.000 per kg dan 2 kg salak seharga Rp12.000 per kg. Jika Ibu membayar dengan uang Rp100.000, berapa rupiah uang kembaliannya?",
+          answer: ["22000", "22.000"], keyText: "22000",
+          explanation: "Total belanja = 3(18.000) + 2(12.000) = 54.000 + 24.000 = 78.000. Kembalian = 100.000 - 78.000 = Rp22.000."
+        },
+        {
+          id: 24, topic: "Geometri", type: "PGK",
+          context: "Sebuah kardus paket berbentuk kubus memiliki panjang rusuk 20 cm.",
+          prompt: "Pilihlah SEMUA pernyataan yang benar mengenai kardus paket berbentuk kubus tersebut!",
+          options: [
+            "Volume kardus paket adalah 8.000 cm³.",
+            "Luas satu sisi alas kardus adalah 400 cm².",
+            "Total panjang seluruh rusuk kardus adalah 120 cm."
+          ],
+          answer: [0, 1], keyText: "Pernyataan 1 dan 2 benar",
+          explanation: "Volume = 20³ = 8.000 cm³ (Benar). Luas alas = 20 × 20 = 400 cm² (Benar). Total 12 rusuk = 12 × 20 = 240 cm (Salah)."
+        },
+        {
+          id: 25, topic: "Statistika", type: "PG",
+          prompt: "Rata-rata nilai ulangan 4 siswa adalah 75. Jika ditambah nilai milik Nabila, rata-ratanya menjadi 78. Nilai ulangan Nabila adalah ....",
+          options: ["82", "85", "88", "90"],
+          answer: 3, keyText: "D. 90",
+          explanation: "Jumlah 4 siswa = 4 × 75 = 300. Jumlah 5 siswa = 5 × 78 = 390. Nilai Nabila = 390 - 300 = 90."
+        }
+      ]
+    };
+
+    /* ============================================================================
+       4. ROLE UI VISIBILITY (PANITIA VS PESERTA) & FINAL STATE
+       ============================================================================ */
+    const TEAM_THEMES = [
+      { bg: "bg-rose-500", border: "border-rose-600", light: "bg-rose-50", text: "text-rose-700", badge: "🔴" },
+      { bg: "bg-blue-600", border: "border-blue-700", light: "bg-blue-50", text: "text-blue-700", badge: "🔵" },
+      { bg: "bg-amber-500", border: "border-amber-600", light: "bg-amber-50", text: "text-amber-800", badge: "🟡" }
+    ];
+
+    let isParticipantMode = false;
+
+    function setRoleUI(participantMode) {
+      isParticipantMode = participantMode;
+      const exportAppBtn = document.getElementById('btn-export-app-nav');
+      const exportBankBtn = document.getElementById('btn-export-bank-nav');
+      const homeNavBtn = document.getElementById('btn-home-nav');
+      const roleBadge = document.getElementById('role-badge-header');
+
+      if (participantMode) {
+        if (exportAppBtn) exportAppBtn.classList.add('hidden');
+        if (exportBankBtn) exportBankBtn.classList.add('hidden');
+        if (homeNavBtn) homeNavBtn.classList.add('hidden');
+        if (roleBadge) {
+          roleBadge.textContent = "Gawai Peserta";
+          roleBadge.className = "inline-flex items-center px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-extrabold text-[10px] uppercase tracking-wider";
+        }
+      } else {
+        if (exportAppBtn) exportAppBtn.classList.remove('hidden');
+        if (exportBankBtn) exportBankBtn.classList.remove('hidden');
+        if (roleBadge) {
+          roleBadge.textContent = "Panel Panitia";
+          roleBadge.className = "hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-md bg-violet-100 text-violet-800 font-extrabold text-[10px] uppercase tracking-wider";
+        }
+      }
+    }
+
+    function handleBrandClick() {
+      if (isParticipantMode) return;
+      goHome();
+    }
+
+    let state = {
+      teams: [
+        { name: "Tim A (Finalis 1)", score: 0, correct: 0, wrong: 0, streak: 0 },
+        { name: "Tim B (Finalis 2)", score: 0, correct: 0, wrong: 0, streak: 0 },
+        { name: "Tim C (Finalis 3)", score: 0, correct: 0, wrong: 0, streak: 0 }
+      ],
+      questions: [],
+      qRecords: [],
+      currentIndex: 0,
+      activeTeamIdx: 0,
+      timerLimit: 60,
+      timerLeft: 60,
+      timerId: null,
+      penalty: 50
+    };
+
+    function updateTeamInputs() {
+      const container = document.getElementById('team-inputs-container');
+      const defaults = ["Tim A (Finalis 1)", "Tim B (Finalis 2)", "Tim C (Finalis 3)"];
+      const labels = ["Tim A", "Tim B", "Tim C"];
+      container.innerHTML = '';
+      for (let i = 0; i < 3; i++) {
+        const theme = TEAM_THEMES[i];
+        const prevVal = state.teams[i] ? state.teams[i].name : defaults[i];
+        container.innerHTML += `
+          <div class="flex items-center gap-2.5 p-2.5 rounded-2xl border ${theme.light} border-slate-200/90">
+            <span class="px-2.5 h-8 rounded-xl ${theme.bg} text-white font-mono font-extrabold text-xs flex items-center justify-center shrink-0 shadow-2xs">
+              ${labels[i]}
+            </span>
+            <input id="team-name-${i}" type="text" value="${prevVal}" placeholder="Nama ${labels[i]}"
+              class="w-full bg-white px-3 py-1.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:border-violet-600" />
+          </div>
+        `;
+      }
+    }
+
+    function startDirectFinal() {
+      setRoleUI(false);
+      state.teams = [];
+      for (let i = 0; i < 3; i++) {
+        const inp = document.getElementById(`team-name-${i}`);
+        const name = (inp && inp.value.trim()) ? inp.value.trim() : `Tim ${String.fromCharCode(65 + i)}`;
+        state.teams.push({ name, score: 0, correct: 0, wrong: 0, streak: 0 });
+      }
+      launchFinalRound();
+    }
+
+    function launchFinalRound() {
+      state.timerLimit = parseInt(document.getElementById('setting-timer').value, 10);
+      state.penalty = parseInt(document.getElementById('setting-penalty').value, 10);
+      state.teams.forEach(t => { t.score = 0; t.correct = 0; t.wrong = 0; t.streak = 0; });
+
+      state.questions = QUESTION_BANK.final;
+      state.qRecords = state.questions.map(q => ({
+        draft: q.type === 'PGK' ? [] : (q.type === 'KATEGORI' ? new Array(q.statements.length).fill(null) : null),
+        evaluated: false,
+        isCorrect: null,
+        answeredBy: null,
+        pointsEarned: 0
+      }));
+
+      document.getElementById('view-lobby').classList.add('hidden');
+      document.getElementById('view-prelim-lobby').classList.add('hidden');
+      document.getElementById('view-prelim-arena').classList.add('hidden');
+      document.getElementById('view-prelim-results').classList.add('hidden');
+      document.getElementById('view-podium').classList.add('hidden');
+      document.getElementById('view-arena').classList.remove('hidden');
+      document.getElementById('header-scoreboard').classList.remove('hidden');
+      document.getElementById('btn-home-nav').classList.remove('hidden');
+
+      renderScoreboard();
+      loadQuestion(0);
+    }
+
+    function goHome() {
+      stopTimer();
+      stopPrelimTimer();
+      setRoleUI(false);
+      document.getElementById('view-arena').classList.add('hidden');
+      document.getElementById('view-podium').classList.add('hidden');
+      document.getElementById('view-prelim-lobby').classList.add('hidden');
+      document.getElementById('view-prelim-arena').classList.add('hidden');
+      document.getElementById('view-prelim-results').classList.add('hidden');
+      document.getElementById('view-participant-login').classList.add('hidden');
+      document.getElementById('header-scoreboard').classList.add('hidden');
+      document.getElementById('btn-home-nav').classList.add('hidden');
+      document.getElementById('view-lobby').classList.remove('hidden');
+    }
+
+    /* ============================================================================
+       4B. PUTARAN 1: PENYISIHAN LIVE (WAYGROUND FLOW & REAL-TIME SYNC)
+       ============================================================================ */
+    const STORAGE_KEY_ROOM = "LCC_NUMERASI_ACTIVE_ROOM_V2";
+    const DEVICE_STORAGE_KEY = "LCC_NUMERASI_DEVICE_LOCK_V2";
+    const syncChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('lcc_numerasi_sync_v2') : null;
+    let mqttClient = null;
+    let subscribedTopic = null;
+
+    function isPublicWebURL() {
+      try {
+        const u = new URL(window.location.href);
+        return (u.protocol === 'http:' || u.protocol === 'https:') &&
+               !u.hostname.includes('localhost') &&
+               !u.hostname.includes('127.0.0.1') &&
+               !u.href.startsWith('blob:');
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function getJoinURL() {
+      try {
+        const u = new URL(window.location.href);
+        u.search = '';
+        u.searchParams.set('join', '1');
+        return u.toString();
+      } catch (e) {
+        return `${window.location.origin}${window.location.pathname}?join=1`;
+      }
+    }
+
+    function connectRealtimeRoom(roomCode, isHost = false) {
+      if (typeof mqtt === 'undefined' || !roomCode) return;
+      const cleanCode = roomCode.trim().toUpperCase();
+      const baseTopic = `lcc_numerasi_wayground_v2/${cleanCode}`;
+      if (mqttClient && subscribedTopic === baseTopic) return;
+
+      try {
+        if (mqttClient) mqttClient.end(true);
+        mqttClient = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+          clientId: 'lcc_' + Math.random().toString(16).slice(2, 10),
+          clean: true,
+          connectTimeout: 5000
+        });
+        subscribedTopic = baseTopic;
+
+        mqttClient.on('connect', () => {
+          mqttClient.subscribe(`${baseTopic}/#`);
+          if (!isHost) {
+            mqttClient.publish(`${baseTopic}/req_sync`, JSON.stringify({ ts: Date.now() }));
+          } else {
+            broadcastRoomState();
+          }
+        });
+
+        mqttClient.on('message', (topic, message) => {
+          try {
+            const msg = JSON.parse(message.toString());
+            if (topic === `${baseTopic}/state` && !isHost) {
+              applySyncedRoomState(msg);
+            } else if (topic === `${baseTopic}/req_sync` && isHost) {
+              broadcastRoomState();
+            } else if (topic === `${baseTopic}/join` && isHost) {
+              handleRemoteTeamJoin(msg);
+            } else if (topic === `${baseTopic}/answer` && isHost) {
+              handleRemoteTeamAnswer(msg);
+            }
+          } catch (e) {}
+        });
+      } catch (e) {}
+    }
+
+    function handleRemoteTeamJoin(msg) {
+      if (!msg || !msg.id || !msg.name) return;
+      if (prelimState.teams.some(t => t.id === msg.id || t.name.toLowerCase() === msg.name.toLowerCase())) {
+        broadcastRoomState();
+        return;
+      }
+      prelimState.teams.push({
+        id: msg.id,
+        name: msg.name,
+        deviceToken: msg.deviceToken || 'HP-WEB',
+        score: 0,
+        correct: 0,
+        answers: {}
+      });
+      SoundFX.buzzer();
+      broadcastRoomState();
+      renderPrelimLobbySlots();
+      showToast(`📱 ${msg.name} baru saja bergabung!`);
+    }
+
+    function handleRemoteTeamAnswer(msg) {
+      if (!msg || !msg.teamId || typeof msg.qIndex !== 'number') return;
+      if (msg.qIndex !== prelimState.qIndex || prelimState.qLocked) return;
+      const team = prelimState.teams.find(t => t.id === msg.teamId);
+      if (!team || team.answers[msg.qIndex] !== undefined) return;
+      submitPrelimDeviceChoice(msg.teamId, msg.choiceIdx);
+    }
+
+    let prelimState = {
+      roomCode: "LCC-2026",
+      isHost: false,
+      status: "LOBBY",
+      teams: [],
+      thisDeviceTeamId: null,
+      questions: [],
+      qIndex: 0,
+      qLocked: false,
+      timerLeft: 60,
+      timerId: null,
+      viewingTeamId: null
+    };
+
+    function broadcastRoomState() {
+      const payload = {
+        roomCode: prelimState.roomCode,
+        status: prelimState.status,
+        teams: prelimState.teams,
+        qIndex: prelimState.qIndex,
+        qLocked: prelimState.qLocked,
+        timerLeft: prelimState.timerLeft
+      };
+      try {
+        localStorage.setItem(STORAGE_KEY_ROOM, JSON.stringify(payload));
+      } catch (e) {}
+      if (syncChannel) {
+        try { syncChannel.postMessage(payload); } catch (e) {}
+      }
+      if (mqttClient && mqttClient.connected && prelimState.isHost) {
+        try {
+          mqttClient.publish(`lcc_numerasi_wayground_v2/${prelimState.roomCode.toUpperCase()}/state`, JSON.stringify(payload), { retain: true });
+        } catch (e) {}
+      }
+    }
+
+    function applySyncedRoomState(data) {
+      if (!data || !data.roomCode) return;
+      prelimState.roomCode = data.roomCode;
+      prelimState.teams = Array.isArray(data.teams) ? data.teams : [];
+
+      if (!document.getElementById('view-prelim-lobby').classList.contains('hidden')) {
+        renderPrelimLobbySlots();
+      }
+      if (!document.getElementById('view-participant-login').classList.contains('hidden')) {
+        updateParticipantWaitingUI();
+        if (data.status === 'LIVE' && prelimState.thisDeviceTeamId) {
+          prelimState.questions = QUESTION_BANK.penyisihan;
+          prelimState.viewingTeamId = prelimState.thisDeviceTeamId;
+          document.getElementById('view-participant-login').classList.add('hidden');
+          document.getElementById('view-prelim-arena').classList.remove('hidden');
+          configurePrelimArenaLayout();
+          loadPrelimQuestion(data.qIndex || 0);
+        }
+      }
+      if (!document.getElementById('view-prelim-arena').classList.contains('hidden')) {
+        if (data.qIndex !== prelimState.qIndex && typeof data.qIndex === 'number') {
+          loadPrelimQuestion(data.qIndex);
+        } else {
+          prelimState.qLocked = !!data.qLocked;
+          renderPrelimQuestionUI();
+          if (prelimState.isHost) renderPrelimLeaderboard();
+        }
+        if (data.status === 'FINISHED') {
+          showPrelimResults();
+        }
+      }
+    }
+
+    if (syncChannel) {
+      syncChannel.onmessage = (ev) => applySyncedRoomState(ev.data);
+    }
+    window.addEventListener('storage', (ev) => {
+      if (ev.key === STORAGE_KEY_ROOM && ev.newValue) {
+        try { applySyncedRoomState(JSON.parse(ev.newValue)); } catch (e) {}
+      }
+    });
+
+    function generateQRBarcodeSVG(roomCode) {
+      const qrData = getJoinURL();
+      const encoded = encodeURIComponent(qrData);
+      const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=6&data=${encoded}`;
+
+      let hash = 2166136261;
+      for (let i = 0; i < qrData.length; i++) {
+        hash ^= qrData.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      const size = 21;
+      const cell = 6;
+      const pad = 12;
+      const total = size * cell + pad * 2;
+      let rects = `<rect width="${total}" height="${total}" rx="12" fill="#ffffff"/>`;
+
+      const isFinder = (r, c) =>
+        (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7);
+
+      const drawFinder = (r0, c0) => {
+        rects += `<rect x="${pad + c0 * cell}" y="${pad + r0 * cell}" width="${7 * cell}" height="${7 * cell}" fill="#0f172a"/>`;
+        rects += `<rect x="${pad + (c0 + 1) * cell}" y="${pad + (r0 + 1) * cell}" width="${5 * cell}" height="${5 * cell}" fill="#ffffff"/>`;
+        rects += `<rect x="${pad + (c0 + 2) * cell}" y="${pad + (r0 + 2) * cell}" width="${3 * cell}" height="${3 * cell}" fill="#4f46e5"/>`;
+      };
+      drawFinder(0, 0);
+      drawFinder(0, size - 7);
+      drawFinder(size - 7, 0);
+
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (isFinder(r, c)) continue;
+          hash = (Math.imul(hash ^ (r * 31 + c), 1103515245) + 12345) >>> 0;
+          if ((hash & 3) === 0 || (hash & 7) === 1) {
+            rects += `<rect x="${pad + c * cell}" y="${pad + r * cell}" width="${cell}" height="${cell}" rx="1.2" fill="#0f172a"/>`;
+          }
+        }
+      }
+      const fallbackSvg = `<svg viewBox="0 0 ${total} ${total}" class="w-36 h-36 sm:w-40 sm:h-40">${rects}</svg>`;
+      return `
+        <img src="${qrApiUrl}" alt="QR Code Gabung Peserta"
+          class="w-36 h-36 sm:w-40 sm:h-40 rounded-xl object-contain"
+          onerror="this.outerHTML=\`${fallbackSvg.replace(/"/g, '&quot;')}\`" />
+      `;
+    }
+
+    function copyPrelimJoinLink() {
+      const link = getJoinURL();
+      const textToCopy = `Gabung Babak Penyisihan LCC Numerasi!\nLink Akses Peserta: ${link}\nKode Room Penyisihan: ${prelimState.roomCode}`;
+      const ta = document.createElement('textarea');
+      ta.value = textToCopy;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast(`📋 Link Akses & Kode Room (${prelimState.roomCode}) disalin!`);
+    }
+
+    function openParticipantTabSimulator() {
+      const joinLink = getJoinURL();
+      try {
+        const win = window.open(joinLink, '_blank');
+        if (win) return;
+      } catch (e) {}
+      openParticipantJoinModal();
+    }
+
+    function openParticipantJoinModal() {
+      stopTimer();
+      stopPrelimTimer();
+      prelimState.isHost = false;
+      setRoleUI(true);
+
+      document.getElementById('view-lobby').classList.add('hidden');
+      document.getElementById('view-prelim-lobby').classList.add('hidden');
+      document.getElementById('view-prelim-arena').classList.add('hidden');
+      document.getElementById('view-prelim-results').classList.add('hidden');
+      document.getElementById('view-arena').classList.add('hidden');
+      document.getElementById('view-podium').classList.add('hidden');
+      document.getElementById('view-participant-login').classList.remove('hidden');
+
+      // Biarkan Kode Room kosong di awal sesuai instruksi
+      document.getElementById('modal-room-code').value = "";
+      document.getElementById('modal-team-name').value = "";
+      updateParticipantWaitingUI();
+    }
+
+    function updateParticipantWaitingUI() {
+      const waitCard = document.getElementById('participant-waiting-card');
+      const formFields = document.getElementById('participant-form-fields');
+      const myTeam = prelimState.teams.find(t => t.id === prelimState.thisDeviceTeamId);
+      if (myTeam) {
+        formFields.classList.add('hidden');
+        waitCard.classList.remove('hidden');
+        document.getElementById('participant-waiting-title').textContent = `${myTeam.name} Terdaftar!`;
+        document.getElementById('participant-waiting-room').textContent = `Room: ${prelimState.roomCode} • ${myTeam.deviceToken}`;
+      } else {
+        formFields.classList.remove('hidden');
+        waitCard.classList.add('hidden');
+      }
+    }
+
+    function submitParticipantJoin() {
+      const codeVal = document.getElementById('modal-room-code').value.trim().toUpperCase();
+      const nameVal = document.getElementById('modal-team-name').value.trim();
+
+      if (!codeVal) {
+        showToast("⚠️ Ketik Kode Room Penyisihan yang diberitahukan panitia!");
+        return;
+      }
+      if (!nameVal) {
+        showToast("⚠️ Ketik Nama Tim Anda!");
+        return;
+      }
+
+      let savedRoom = null;
+      try { savedRoom = JSON.parse(localStorage.getItem(STORAGE_KEY_ROOM) || "null"); } catch (e) {}
+      if (savedRoom && savedRoom.roomCode && savedRoom.roomCode.toUpperCase() === codeVal) {
+        prelimState.roomCode = savedRoom.roomCode;
+        prelimState.teams = savedRoom.teams || [];
+        prelimState.status = savedRoom.status || "LOBBY";
+      } else {
+        prelimState.roomCode = codeVal;
+      }
+
+      if (prelimState.thisDeviceTeamId && prelimState.teams.some(t => t.id === prelimState.thisDeviceTeamId)) {
+        showToast("🔒 Gawai ini sudah terdaftar untuk 1 tim!");
+        updateParticipantWaitingUI();
+        return;
+      }
+      if (prelimState.teams.some(t => t.name.toLowerCase() === nameVal.toLowerCase())) {
+        showToast("⚠️ Nama tim sudah digunakan peserta lain!");
+        return;
+      }
+
+      const id = `T${Date.now().toString(36).slice(-4).toUpperCase()}`;
+      const deviceToken = `HP-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+      const newTeam = {
+        id,
+        name: nameVal,
+        deviceToken,
+        score: 0,
+        correct: 0,
+        answers: {}
+      };
+      prelimState.teams.push(newTeam);
+      prelimState.thisDeviceTeamId = id;
+      try {
+        sessionStorage.setItem(DEVICE_STORAGE_KEY, JSON.stringify({ roomCode: prelimState.roomCode, teamId: id }));
+      } catch (e) {}
+
+      connectRealtimeRoom(codeVal, false);
+      if (mqttClient && mqttClient.connected) {
+        mqttClient.publish(`lcc_numerasi_wayground_v2/${codeVal}/join`, JSON.stringify(newTeam));
+      } else {
+        setTimeout(() => {
+          if (mqttClient && mqttClient.connected) {
+            mqttClient.publish(`lcc_numerasi_wayground_v2/${codeVal}/join`, JSON.stringify(newTeam));
+          }
+        }, 1200);
+      }
+
+      SoundFX.buzzer();
+      broadcastRoomState();
+      updateParticipantWaitingUI();
+      showToast(`✅ Berhasil bergabung ke Room ${codeVal} sebagai ${nameVal}!`);
+    }
+
+    function openPrelimLobby() {
+      stopTimer();
+      stopPrelimTimer();
+      setRoleUI(false);
+      prelimState.roomCode = `LCC-${Math.floor(1000 + Math.random() * 9000)}`;
+      prelimState.isHost = true;
+      prelimState.status = "LOBBY";
+      prelimState.teams = [];
+      prelimState.thisDeviceTeamId = null;
+      prelimState.questions = QUESTION_BANK.penyisihan;
+
+      document.getElementById('view-lobby').classList.add('hidden');
+      document.getElementById('view-arena').classList.add('hidden');
+      document.getElementById('view-podium').classList.add('hidden');
+      document.getElementById('view-prelim-arena').classList.add('hidden');
+      document.getElementById('view-prelim-results').classList.add('hidden');
+      document.getElementById('view-participant-login').classList.add('hidden');
+      document.getElementById('header-scoreboard').classList.add('hidden');
+      document.getElementById('btn-home-nav').classList.remove('hidden');
+      document.getElementById('view-prelim-lobby').classList.remove('hidden');
+
+      document.getElementById('prelim-room-code').textContent = prelimState.roomCode;
+      document.getElementById('prelim-share-url-input').value = getJoinURL();
+      document.getElementById('prelim-qr-container').innerHTML = generateQRBarcodeSVG(prelimState.roomCode);
+
+      const warnEl = document.getElementById('prelim-url-warning');
+      if (warnEl) {
+        if (isPublicWebURL()) warnEl.classList.add('hidden');
+        else warnEl.classList.remove('hidden');
+      }
+
+      connectRealtimeRoom(prelimState.roomCode, true);
+      broadcastRoomState();
+      renderPrelimLobbySlots();
+    }
+
+    function clearPrelimTeams() {
+      prelimState.teams = [];
+      prelimState.thisDeviceTeamId = null;
+      broadcastRoomState();
+      renderPrelimLobbySlots();
+    }
+
+    function removePrelimTeam(id) {
+      prelimState.teams = prelimState.teams.filter(t => t.id !== id);
+      broadcastRoomState();
+      renderPrelimLobbySlots();
+    }
+
+    function renderPrelimLobbySlots() {
+      const grid = document.getElementById('prelim-slots-grid');
+      const countEl = document.getElementById('prelim-team-count');
+      const startBtn = document.getElementById('btn-start-prelim-live');
+
+      countEl.textContent = prelimState.teams.length;
+      startBtn.disabled = prelimState.teams.length < 2;
+
+      if (prelimState.teams.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full py-10 text-center bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200 space-y-2">
+            <div class="text-3xl">⏳</div>
+            <div class="font-bold text-sm text-slate-700">Belum ada tim yang bergabung</div>
+            <div class="text-xs text-slate-500 max-w-md mx-auto">
+              Salin & kirimkan <strong>Link Akses Gabung Peserta</strong> beserta Kode Room <strong class="font-mono text-violet-700">${prelimState.roomCode}</strong> kepada peserta. Tim yang masuk akan langsung muncul di sini.
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = prelimState.teams.map((team, i) => `
+        <div class="p-3.5 rounded-2xl bg-gradient-to-br from-emerald-50 to-white border-2 border-emerald-400 flex items-center justify-between gap-2 shadow-xs animate-pop">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-8 h-8 rounded-xl bg-emerald-600 text-white font-mono font-extrabold text-xs flex items-center justify-center shrink-0">
+              #${i + 1}
+            </span>
+            <div class="min-w-0">
+              <div class="font-extrabold text-xs sm:text-sm text-slate-900 truncate">${team.name}</div>
+              <div class="text-[10px] font-mono font-semibold text-emerald-700">● Online (${team.deviceToken})</div>
+            </div>
+          </div>
+          <button onclick="removePrelimTeam('${team.id}')" title="Keluarkan Tim" class="w-7 h-7 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-xs shrink-0 transition">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function configurePrelimArenaLayout() {
+      const hostControls = document.getElementById('pa-host-controls');
+      const hostDeviceBar = document.getElementById('pa-host-device-bar');
+      const participantBanner = document.getElementById('pa-participant-banner');
+      const leaderboardCol = document.getElementById('pa-leaderboard-col');
+      const questionCol = document.getElementById('pa-question-col');
+
+      if (prelimState.isHost) {
+        hostControls.classList.remove('hidden');
+        hostDeviceBar.classList.remove('hidden');
+        participantBanner.classList.add('hidden');
+        leaderboardCol.classList.remove('hidden');
+        questionCol.className = 'lg:col-span-7 bg-white rounded-3xl border-2 border-slate-200 p-5 sm:p-7 shadow-md space-y-4';
+        const sel = document.getElementById('pa-device-selector');
+        sel.innerHTML = prelimState.teams.map(t => `<option value="${t.id}">📱 ${t.name} (${t.deviceToken})</option>`).join('');
+        sel.value = prelimState.viewingTeamId;
+      } else {
+        hostControls.classList.add('hidden');
+        hostDeviceBar.classList.add('hidden');
+        participantBanner.classList.remove('hidden');
+        leaderboardCol.classList.add('hidden');
+        questionCol.className = 'lg:col-span-12 max-w-3xl mx-auto w-full bg-white rounded-3xl border-2 border-slate-200 p-5 sm:p-7 shadow-md space-y-4';
+        const myTeam = prelimState.teams.find(t => t.id === prelimState.thisDeviceTeamId);
+        document.getElementById('pa-participant-team-label').textContent = myTeam ? `📱 ${myTeam.name} (${myTeam.deviceToken})` : '📱 Gawai Peserta';
+      }
+    }
+
+    function startPrelimLiveMatch() {
+      if (prelimState.teams.length < 2) {
+        showToast("⚠️ Minimal 2 tim bergabung untuk memulai babak penyisihan!");
+        return;
+      }
+      SoundFX.fanfare();
+      prelimState.status = "LIVE";
+      prelimState.teams.forEach(t => { t.score = 0; t.correct = 0; t.answers = {}; });
+      prelimState.viewingTeamId = prelimState.teams[0].id;
+
+      document.getElementById('view-prelim-lobby').classList.add('hidden');
+      document.getElementById('view-prelim-arena').classList.remove('hidden');
+
+      configurePrelimArenaLayout();
+      broadcastRoomState();
+      loadPrelimQuestion(0);
+    }
+
+    function switchActivePrelimDevice(teamId) {
+      prelimState.viewingTeamId = teamId;
+      renderPrelimQuestionUI();
+    }
+
+    function loadPrelimQuestion(idx) {
+      prelimState.qIndex = idx;
+      prelimState.qLocked = false;
+      prelimState.timerLeft = 60;
+      document.getElementById('pa-exp-box').classList.add('hidden');
+      renderPrelimQuestionUI();
+      if (prelimState.isHost) renderPrelimLeaderboard();
+      startPrelimTimer();
+    }
+
+    function startPrelimTimer() {
+      stopPrelimTimer();
+      updatePrelimTimerDisplay();
+      prelimState.timerId = setInterval(() => {
+        prelimState.timerLeft--;
+        updatePrelimTimerDisplay();
+        if (prelimState.timerLeft <= 0) {
+          stopPrelimTimer();
+          SoundFX.wrong();
+          lockCurrentPrelimQuestion();
+        }
+      }, 1000);
+    }
+
+    function stopPrelimTimer() {
+      if (prelimState.timerId) {
+        clearInterval(prelimState.timerId);
+        prelimState.timerId = null;
+      }
+    }
+
+    function updatePrelimTimerDisplay() {
+      const bar = document.getElementById('pa-timer-bar');
+      const txt = document.getElementById('pa-timer-text');
+      const pct = Math.max(0, (prelimState.timerLeft / 60) * 100);
+      bar.style.width = `${pct}%`;
+      bar.className = `h-full transition-all duration-500 ${prelimState.timerLeft <= 10 ? 'bg-rose-500' : (prelimState.timerLeft <= 25 ? 'bg-amber-500' : 'bg-emerald-500')}`;
+      txt.textContent = `${prelimState.timerLeft}s`;
+    }
+
+    function renderPrelimQuestionUI() {
+      const idx = prelimState.qIndex;
+      const q = prelimState.questions[idx];
+      if (!q) return;
+
+      document.getElementById('pa-q-badge').textContent = `Soal ${idx + 1} / 10`;
+      document.getElementById('pa-topic-badge').textContent = q.topic;
+      document.getElementById('pa-prompt').textContent = q.prompt;
+
+      const visSlot = document.getElementById('pa-visual-slot');
+      if (q.visual) {
+        visSlot.innerHTML = q.visual;
+        visSlot.classList.remove('hidden');
+      } else {
+        visSlot.classList.add('hidden');
+      }
+
+      const ctxSlot = document.getElementById('pa-context');
+      if (q.context) {
+        ctxSlot.textContent = q.context;
+        ctxSlot.classList.remove('hidden');
+      } else {
+        ctxSlot.classList.add('hidden');
+      }
+
+      const answeredCount = prelimState.teams.filter(t => t.answers[idx] !== undefined).length;
+      document.getElementById('pa-answered-count').textContent = `${answeredCount} / ${prelimState.teams.length} Tim Menjawab`;
+      document.getElementById('pa-next-btn').textContent = prelimState.qLocked
+        ? (idx < 9 ? 'Soal Berikutnya →' : 'Lihat Hasil Top 3 🏆')
+        : 'Kunci & Bahas Soal →';
+
+      const activeTeam = prelimState.teams.find(t => t.id === prelimState.viewingTeamId) || prelimState.teams[0];
+      const teamAns = activeTeam ? activeTeam.answers[idx] : undefined;
+      const kahootClasses = ['kahoot-red', 'kahoot-blue', 'kahoot-yellow', 'kahoot-green'];
+      const shapes = ['▲', '◆', '●', '■'];
+
+      const optGrid = document.getElementById('pa-options-grid');
+      optGrid.innerHTML = q.options.map((opt, oi) => {
+        const chosen = teamAns && teamAns.choice === oi;
+        const disabled = prelimState.qLocked || teamAns !== undefined;
+        let ring = '';
+        if (prelimState.qLocked) {
+          ring = (oi === q.answer) ? 'ring-4 ring-emerald-400 scale-[1.01]' : 'opacity-50';
+        } else if (chosen) {
+          ring = 'ring-4 ring-slate-900 scale-[1.01]';
+        }
+        return `
+          <button onclick="submitPrelimDeviceChoice('${activeTeam ? activeTeam.id : ''}', ${oi})" ${disabled ? 'disabled' : ''}
+            class="btn-3d ${kahootClasses[oi]} ${ring} text-white rounded-2xl p-4 text-left flex items-center gap-3 font-bold text-sm sm:text-base transition">
+            <span class="w-8 h-8 rounded-xl bg-black/20 flex items-center justify-center shrink-0">${shapes[oi]}</span>
+            <span>${String.fromCharCode(65 + oi)}. ${opt}</span>
+          </button>
+        `;
+      }).join('');
+
+      const statusEl = document.getElementById('pa-device-status');
+      if (activeTeam) {
+        if (teamAns) {
+          statusEl.textContent = prelimState.qLocked
+            ? `📱 ${activeTeam.name}: ${teamAns.isRight ? `BENAR (+${teamAns.earned} poin)` : 'SALAH (0 poin)'}`
+            : `🔒 ${activeTeam.name} telah mengunci jawaban (${String.fromCharCode(65 + teamAns.choice)}). Menunggu soal berikutnya...`;
+        } else {
+          statusEl.textContent = prelimState.qLocked
+            ? `⏱️ Waktu habis! ${activeTeam.name} tidak menjawab (0 poin).`
+            : `📱 Pilih jawaban A, B, C, atau D untuk ${activeTeam.name}!`;
+        }
+      }
+    }
+
+    function submitPrelimDeviceChoice(teamId, choiceIdx) {
+      if (prelimState.qLocked) return;
+      const idx = prelimState.qIndex;
+      const q = prelimState.questions[idx];
+      const team = prelimState.teams.find(t => t.id === teamId);
+      if (!team || team.answers[idx] !== undefined) return;
+
+      if (!prelimState.isHost && mqttClient && mqttClient.connected) {
+        mqttClient.publish(`lcc_numerasi_wayground_v2/${prelimState.roomCode.toUpperCase()}/answer`, JSON.stringify({
+          teamId,
+          qIndex: idx,
+          choiceIdx
+        }));
+      }
+
+      const isRight = (choiceIdx === q.answer);
+      const speedBonus = isRight ? Math.round((prelimState.timerLeft / 60) * 20) : 0;
+      const earned = isRight ? (100 + speedBonus) : 0;
+
+      team.answers[idx] = { choice: choiceIdx, isRight, earned };
+      if (isRight) {
+        team.score += earned;
+        team.correct++;
+        SoundFX.correct();
+      } else {
+        SoundFX.wrong();
+      }
+
+      broadcastRoomState();
+      renderPrelimQuestionUI();
+      if (prelimState.isHost) renderPrelimLeaderboard();
+
+      const answeredCount = prelimState.teams.filter(t => t.answers[idx] !== undefined).length;
+      if (prelimState.isHost && answeredCount === prelimState.teams.length) {
+        stopPrelimTimer();
+        lockCurrentPrelimQuestion();
+      }
+    }
+
+    function lockCurrentPrelimQuestion() {
+      prelimState.qLocked = true;
+      const q = prelimState.questions[prelimState.qIndex];
+      document.getElementById('pa-exp-key').textContent = `Kunci Jawaban: ${q.keyText}`;
+      document.getElementById('pa-exp-text').textContent = q.explanation;
+      document.getElementById('pa-exp-box').classList.remove('hidden');
+      broadcastRoomState();
+      renderPrelimQuestionUI();
+      if (prelimState.isHost) renderPrelimLeaderboard();
+    }
+
+    function advancePrelimQuestion() {
+      if (!prelimState.qLocked) {
+        stopPrelimTimer();
+        lockCurrentPrelimQuestion();
+        return;
+      }
+      if (prelimState.qIndex < 9) {
+        broadcastRoomState();
+        loadPrelimQuestion(prelimState.qIndex + 1);
+      } else {
+        prelimState.status = "FINISHED";
+        broadcastRoomState();
+        showPrelimResults();
+      }
+    }
+
+    function renderPrelimLeaderboard() {
+      const sorted = [...prelimState.teams].sort((a, b) => b.score - a.score || b.correct - a.correct);
+      const list = document.getElementById('pa-leaderboard-list');
+      list.innerHTML = sorted.map((t, rank) => {
+        const isTop3 = rank < 3;
+        const answered = t.answers[prelimState.qIndex] !== undefined;
+        return `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl border ${isTop3 ? 'bg-amber-50/90 border-amber-300' : 'bg-slate-50 border-slate-200'}">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-7 h-7 rounded-xl ${isTop3 ? 'bg-amber-400 text-slate-950' : 'bg-slate-200 text-slate-700'} font-mono font-extrabold text-xs flex items-center justify-center shrink-0">
+                #${rank + 1}
+              </span>
+              <div class="min-w-0">
+                <div class="font-bold text-xs sm:text-sm text-slate-900 truncate">${t.name}</div>
+                <div class="text-[10px] text-slate-500">${answered ? '✔ Sudah jawab' : '⏳ Berpikir...'} • ${t.correct}/10 benar</div>
+              </div>
+            </div>
+            <div class="font-mono font-extrabold text-sm text-violet-700 shrink-0">${t.score}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function showPrelimResults() {
+      stopPrelimTimer();
+      SoundFX.fanfare();
+      document.getElementById('view-prelim-arena').classList.add('hidden');
+      document.getElementById('view-prelim-results').classList.remove('hidden');
+
+      if (!prelimState.isHost) {
+        document.getElementById('panitia-prelim-results-body').classList.add('hidden');
+        document.getElementById('participant-finish-card').classList.remove('hidden');
+        document.getElementById('prelim-res-heading').textContent = "Babak Penyisihan Telah Berakhir!";
+        document.getElementById('prelim-res-sub').textContent = "Hasil penilaian seluruh tim telah diterima oleh panitia.";
+        const myTeam = prelimState.teams.find(t => t.id === prelimState.thisDeviceTeamId);
+        document.getElementById('participant-finish-team').textContent = myTeam ? myTeam.name : "Tim Peserta";
+        document.getElementById('participant-finish-score').textContent = myTeam ? `${myTeam.score} Poin (${myTeam.correct}/10 Benar)` : "";
+        return;
+      }
+
+      document.getElementById('panitia-prelim-results-body').classList.remove('hidden');
+      document.getElementById('participant-finish-card').classList.add('hidden');
+
+      const sorted = [...prelimState.teams].sort((a, b) => b.score - a.score || b.correct - a.correct);
+      const labels = ['TIM A (FINALIS #1)', 'TIM B (FINALIS #2)', 'TIM C (FINALIS #3)'];
+      const medals = ['🥇', '🥈', '🥉'];
+
+      document.getElementById('prelim-top3-cards').innerHTML = sorted.slice(0, 3).map((t, i) => `
+        <div class="rounded-3xl bg-white text-slate-900 p-5 text-center shadow-xl border-4 border-amber-300 space-y-1.5">
+          <div class="text-3xl">${medals[i]}</div>
+          <div class="text-[11px] font-extrabold uppercase text-violet-700">${labels[i]}</div>
+          <div class="font-game text-xl truncate">${t.name}</div>
+          <div class="font-mono font-extrabold text-2xl text-emerald-600">${t.score} Poin</div>
+          <div class="text-xs text-slate-500">Benar ${t.correct} dari 10 soal</div>
+        </div>
+      `).join('');
+
+      document.getElementById('prelim-full-standings').innerHTML = sorted.map((t, i) => `
+        <tr class="${i < 3 ? 'bg-amber-400/15 font-bold' : ''}">
+          <td class="py-2.5 px-3 font-mono">#${i + 1}</td>
+          <td class="py-2.5 px-3">${t.name}</td>
+          <td class="py-2.5 px-3 font-mono text-xs">${t.deviceToken}</td>
+          <td class="py-2.5 px-3 text-center">${t.correct} / 10</td>
+          <td class="py-2.5 px-3 text-right font-mono font-extrabold text-amber-300">${t.score}</td>
+          <td class="py-2.5 px-3 text-center">
+            ${i < 3 ? '<span class="px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 font-extrabold text-[11px]">LOLOS FINAL</span>' : '<span class="text-slate-300 text-xs">Tereliminasi</span>'}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function proceedTop3ToFinal() {
+      const sorted = [...prelimState.teams].sort((a, b) => b.score - a.score || b.correct - a.correct);
+      state.teams = [0, 1, 2].map(i => ({
+        name: sorted[i] ? sorted[i].name : `Tim ${String.fromCharCode(65 + i)}`,
+        score: 0, correct: 0, wrong: 0, streak: 0
+      }));
+      updateTeamInputs();
+      launchFinalRound();
+    }
+
+    /* ============================================================================
+       5. PUTARAN 2: FINAL ARENA LOGIC (15 WAJIB PARALEL + 10 REBUTAN BUZZER)
+       ============================================================================ */
+    function renderScoreboard() {
+      const sb = document.getElementById('header-scoreboard');
+      const labels = ['TIM A', 'TIM B', 'TIM C'];
+      sb.innerHTML = state.teams.map((t, idx) => {
+        const theme = TEAM_THEMES[idx];
+        const isActive = state.activeTeamIdx === idx;
+        return `
+          <div onclick="selectTeamForBuzzer(${idx})" class="cursor-pointer rounded-2xl px-3 py-1.5 border-2 transition flex items-center justify-between gap-2 ${isActive ? `${theme.light} ${theme.border} ring-2 ring-violet-400` : 'bg-slate-50 border-slate-200'}">
+            <div class="min-w-0">
+              <div class="text-[10px] font-extrabold ${theme.text}">${theme.badge} ${labels[idx]}</div>
+              <div class="font-bold text-xs text-slate-900 truncate">${t.name}</div>
+            </div>
+            <div class="font-mono font-extrabold text-sm sm:text-base text-slate-900 shrink-0">${t.score}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function loadQuestion(idx) {
+      state.currentIndex = idx;
+      const q = state.questions[idx];
+      const rec = state.qRecords[idx];
+      const isWajib = idx < 15;
+
+      if (isWajib) {
+        state.activeTeamIdx = idx % 3;
+      }
+
+      document.getElementById('arena-phase-badge').textContent = isWajib
+        ? `🎯 SOAL WAJIB ${['TIM A', 'TIM B', 'TIM C'][idx % 3]} (1–15)`
+        : '⚡ BABAK REBUTAN BUZZER (16–25)';
+      document.getElementById('arena-qnum-badge').textContent = `Soal ${idx + 1} / 25`;
+      document.getElementById('q-topic-tag').textContent = q.topic;
+      const typeNames = { PG: 'Pilihan Ganda', PGK: 'Pilihan Ganda Kompleks', ISIAN: 'Isian Singkat', KATEGORI: 'Kategori (Benar/Salah)' };
+      document.getElementById('q-type-tag').textContent = typeNames[q.type] || q.type;
+      document.getElementById('q-points-info').textContent = isWajib
+        ? 'Wajib Tim: Benar +100 | Salah 0 (Tanpa Lempar)'
+        : `Rebutan: Benar +150 | Salah -${state.penalty}`;
+
+      document.getElementById('arena-dots').innerHTML = state.qRecords.map((r, di) => {
+        let cls = 'bg-slate-200 text-slate-600';
+        if (di === idx) cls = 'bg-violet-600 text-white ring-2 ring-violet-300';
+        else if (r.evaluated) cls = r.isCorrect ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white';
+        return `<button onclick="loadQuestion(${di})" class="w-5 h-5 rounded-md font-mono font-bold text-[10px] ${cls}">${di + 1}</button>`;
+      }).join('');
+
+      renderTeamControlBanner();
+      renderScoreboard();
+
+      const visSlot = document.getElementById('q-visual-slot');
+      const txtSlot = document.getElementById('q-text-slot');
+      if (q.visual) {
+        visSlot.innerHTML = q.visual;
+        visSlot.classList.remove('hidden');
+        txtSlot.className = 'lg:col-span-7 space-y-3';
+      } else {
+        visSlot.classList.add('hidden');
+        txtSlot.className = 'lg:col-span-12 space-y-3';
+      }
+
+      const ctxEl = document.getElementById('q-context');
+      if (q.context) {
+        ctxEl.textContent = q.context;
+        ctxEl.classList.remove('hidden');
+      } else {
+        ctxEl.classList.add('hidden');
+      }
+      document.getElementById('q-prompt').textContent = q.prompt;
+
+      renderQuestionOptions();
+
+      document.getElementById('btn-prev-q').disabled = idx === 0;
+      document.getElementById('btn-submit-ans').disabled = rec.evaluated;
+      document.getElementById('btn-next-q').textContent = idx === 24 ? 'Lihat Podium Juara 🏆' : 'Lanjut Soal Berikutnya →';
+
+      const resBox = document.getElementById('q-result-box');
+      if (rec.evaluated) {
+        showEvaluatedBanner(rec, q);
+      } else {
+        resBox.classList.add('hidden');
+        startTimer();
+      }
+    }
+
+    function renderTeamControlBanner() {
+      const banner = document.getElementById('team-control-banner');
+      const isWajib = state.currentIndex < 15;
+      const labels = ['TIM A', 'TIM B', 'TIM C'];
+
+      if (isWajib) {
+        const ti = state.currentIndex % 3;
+        const theme = TEAM_THEMES[ti];
+        banner.className = `rounded-3xl p-4 border-2 ${theme.light} ${theme.border} flex flex-wrap items-center justify-between gap-3`;
+        banner.innerHTML = `
+          <div class="flex items-center gap-3">
+            <span class="px-3 py-1.5 rounded-xl ${theme.bg} text-white font-game text-xs sm:text-sm">${labels[ti]}</span>
+            <div>
+              <div class="font-extrabold text-sm sm:text-base text-slate-900">Hak Jawab Wajib: ${state.teams[ti].name}</div>
+              <div class="text-xs text-slate-600">Tidak ada lempar soal. Jika salah menjawab, skor bertambah <strong>0 poin</strong>.</div>
+            </div>
+          </div>
+          <span class="text-xs font-extrabold px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700">Soal Wajib ke-${Math.floor(state.currentIndex / 3) + 1} dari 5</span>
+        `;
+      } else {
+        banner.className = 'rounded-3xl p-4 border-2 bg-amber-50 border-amber-300 flex flex-wrap items-center justify-between gap-3';
+        banner.innerHTML = `
+          <div>
+            <div class="font-game text-sm sm:text-base text-amber-950">⚡ BABAK REBUTAN — Tekan Bel Tim Tercepat (Shortcut: 1, 2, 3)</div>
+            <div class="text-xs text-amber-800">Tim terpilih: <strong>${state.teams[state.activeTeamIdx].name}</strong></div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            ${state.teams.map((t, i) => {
+              const th = TEAM_THEMES[i];
+              const active = state.activeTeamIdx === i;
+              return `
+                <button onclick="selectTeamForBuzzer(${i})" class="btn-3d px-3.5 py-2 rounded-xl font-extrabold text-xs text-white ${th.bg} ${active ? 'ring-4 ring-slate-900 buzzer-active' : 'opacity-80'}">
+                  🔔 [${i + 1}] ${t.name}
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+    }
+
+    function selectTeamForBuzzer(idx) {
+      if (state.currentIndex < 15) return;
+      state.activeTeamIdx = idx;
+      SoundFX.buzzer();
+      renderTeamControlBanner();
+      renderScoreboard();
+    }
+
+    function renderQuestionOptions() {
+      const q = state.questions[state.currentIndex];
+      const rec = state.qRecords[state.currentIndex];
+      const area = document.getElementById('q-options-area');
+
+      if (q.type === 'PG') {
+        const kahootClasses = ['kahoot-red', 'kahoot-blue', 'kahoot-yellow', 'kahoot-green'];
+        const shapes = ['▲', '◆', '●', '■'];
+        area.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          ${q.options.map((opt, oi) => {
+            const selected = rec.draft === oi;
+            let extra = selected ? 'ring-4 ring-slate-900 scale-[1.01]' : '';
+            if (rec.evaluated) {
+              extra = oi === q.answer ? 'ring-4 ring-emerald-400' : 'opacity-50';
+            }
+            return `
+              <button onclick="selectPG(${oi})" ${rec.evaluated ? 'disabled' : ''}
+                class="btn-3d ${kahootClasses[oi]} ${extra} text-white rounded-2xl p-4 text-left flex items-center gap-3 font-bold text-sm sm:text-base">
+                <span class="w-8 h-8 rounded-xl bg-black/20 flex items-center justify-center shrink-0">${shapes[oi]}</span>
+                <span>${String.fromCharCode(65 + oi)}. ${opt}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>`;
+      } else if (q.type === 'PGK') {
+        area.innerHTML = `<div class="space-y-2.5">
+          ${q.options.map((opt, oi) => {
+            const checked = Array.isArray(rec.draft) && rec.draft.includes(oi);
+            return `
+              <label onclick="togglePGK(${oi})" class="cursor-pointer flex items-center gap-3 p-3.5 rounded-2xl border-2 transition ${checked ? 'bg-violet-50 border-violet-600' : 'bg-slate-50 border-slate-200 hover:border-violet-300'}">
+                <input type="checkbox" ${checked ? 'checked' : ''} ${rec.evaluated ? 'disabled' : ''} class="w-5 h-5 accent-violet-600 pointer-events-none" />
+                <span class="font-bold text-xs sm:text-sm text-slate-900">${opt}</span>
+              </label>
+            `;
+          }).join('')}
+        </div>`;
+      } else if (q.type === 'ISIAN') {
+        const val = rec.draft || '';
+        area.innerHTML = `
+          <div class="max-w-md space-y-2">
+            <label class="block text-xs font-extrabold uppercase text-slate-600">Ketik Jawaban Singkat Tim:</label>
+            <input id="isian-input" type="text" value="${val}" oninput="updateIsianDraft(this.value)" ${rec.evaluated ? 'disabled' : ''}
+              placeholder="Contoh: 4 atau 22000..."
+              class="w-full px-4 py-3.5 rounded-2xl border-2 border-violet-300 font-mono font-extrabold text-lg text-slate-900 focus:outline-none focus:border-violet-600" />
+          </div>
+        `;
+      } else if (q.type === 'KATEGORI') {
+        area.innerHTML = `
+          <div class="overflow-x-auto rounded-2xl border-2 border-slate-200">
+            <table class="w-full text-xs sm:text-sm text-left">
+              <thead class="bg-slate-100 text-slate-800 font-extrabold">
+                <tr>
+                  <th class="p-3">Pernyataan</th>
+                  <th class="p-3 text-center w-24">Benar</th>
+                  <th class="p-3 text-center w-24">Salah</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200">
+                ${q.statements.map((st, si) => {
+                  const v = rec.draft[si];
+                  return `
+                    <tr>
+                      <td class="p-3 font-semibold text-slate-800">${si + 1}. ${st}</td>
+                      <td class="p-3 text-center">
+                        <button onclick="setKategori(${si}, true)" ${rec.evaluated ? 'disabled' : ''}
+                          class="px-3 py-1.5 rounded-xl font-extrabold text-xs ${v === true ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'}">Benar</button>
+                      </td>
+                      <td class="p-3 text-center">
+                        <button onclick="setKategori(${si}, false)" ${rec.evaluated ? 'disabled' : ''}
+                          class="px-3 py-1.5 rounded-xl font-extrabold text-xs ${v === false ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-600'}">Salah</button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+    }
+
+    function selectPG(oi) {
+      if (state.qRecords[state.currentIndex].evaluated) return;
+      state.qRecords[state.currentIndex].draft = oi;
+      renderQuestionOptions();
+    }
+
+    function togglePGK(oi) {
+      const rec = state.qRecords[state.currentIndex];
+      if (rec.evaluated) return;
+      const idx = rec.draft.indexOf(oi);
+      if (idx >= 0) rec.draft.splice(idx, 1);
+      else rec.draft.push(oi);
+      renderQuestionOptions();
+    }
+
+    function updateIsianDraft(val) {
+      state.qRecords[state.currentIndex].draft = val;
+    }
+
+    function setKategori(si, val) {
+      const rec = state.qRecords[state.currentIndex];
+      if (rec.evaluated) return;
+      rec.draft[si] = val;
+      renderQuestionOptions();
+    }
+
+    function evaluateAnswer() {
+      const idx = state.currentIndex;
+      const q = state.questions[idx];
+      const rec = state.qRecords[idx];
+      if (rec.evaluated) return;
+
+      let isCorrect = false;
+      if (q.type === 'PG') {
+        if (rec.draft === null) { showToast("⚠️ Pilih salah satu opsi jawaban terlebih dahulu!"); return; }
+        isCorrect = rec.draft === q.answer;
+      } else if (q.type === 'PGK') {
+        if (!rec.draft.length) { showToast("⚠️ Centang minimal satu pernyataan!"); return; }
+        const a = [...rec.draft].sort().join(',');
+        const b = [...q.answer].sort().join(',');
+        isCorrect = a === b;
+      } else if (q.type === 'ISIAN') {
+        const clean = String(rec.draft || '').trim().toLowerCase().replace(/\s+/g, '');
+        if (!clean) { showToast("⚠️ Ketik jawaban singkat terlebih dahulu!"); return; }
+        isCorrect = q.answer.some(ans => ans.toLowerCase().replace(/\s+/g, '') === clean);
+      } else if (q.type === 'KATEGORI') {
+        if (rec.draft.some(v => v === null)) { showToast("⚠️ Lengkapi pilihan Benar/Salah untuk semua pernyataan!"); return; }
+        isCorrect = rec.draft.every((v, i) => v === q.answer[i]);
+      }
+
+      stopTimer();
+      const isWajib = idx < 15;
+      const teamIdx = isWajib ? (idx % 3) : state.activeTeamIdx;
+      const team = state.teams[teamIdx];
+      const delta = isCorrect ? (isWajib ? 100 : 150) : (isWajib ? 0 : -state.penalty);
+
+      team.score += delta;
+      if (isCorrect) { team.correct++; team.streak++; SoundFX.correct(); }
+      else { team.wrong++; team.streak = 0; SoundFX.wrong(); }
+
+      rec.evaluated = true;
+      rec.isCorrect = isCorrect;
+      rec.answeredBy = teamIdx;
+      rec.pointsEarned = delta;
+
+      document.getElementById('btn-submit-ans').disabled = true;
+      renderScoreboard();
+      renderQuestionOptions();
+      showEvaluatedBanner(rec, q);
+    }
+
+    function showEvaluatedBanner(rec, q) {
+      const box = document.getElementById('q-result-box');
+      const team = state.teams[rec.answeredBy];
+      box.classList.remove('hidden');
+      box.className = `rounded-3xl border-2 p-5 sm:p-6 shadow-md space-y-3 animate-pop ${rec.isCorrect ? 'bg-emerald-50 border-emerald-400' : 'bg-rose-50 border-rose-400'}`;
+      document.getElementById('res-emoji').textContent = rec.isCorrect ? '🎉' : '❌';
+      document.getElementById('res-heading').textContent = rec.isCorrect ? `Jawaban ${team.name} TEPAT!` : `Jawaban ${team.name} KURANG TEPAT!`;
+      document.getElementById('res-sub').textContent = rec.isCorrect ? 'Poin berhasil ditambahkan ke papan skor.' : (state.currentIndex < 15 ? 'Soal wajib tidak dilempar (skor +0).' : 'Penalti babak rebutan diterapkan.');
+      document.getElementById('res-score-delta').textContent = `${rec.pointsEarned >= 0 ? '+' : ''}${rec.pointsEarned} Poin`;
+      document.getElementById('res-score-delta').className = `font-mono font-extrabold text-base px-3.5 py-1.5 rounded-xl ${rec.isCorrect ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}`;
+      document.getElementById('res-key').textContent = `Kunci: ${q.keyText}`;
+      document.getElementById('res-explanation').textContent = q.explanation;
+    }
+
+    function prevQuestion() {
+      if (state.currentIndex > 0) loadQuestion(state.currentIndex - 1);
+    }
+
+    function nextQuestion() {
+      if (state.currentIndex < state.questions.length - 1) {
+        loadQuestion(state.currentIndex + 1);
+      } else {
+        showPodium();
+      }
+    }
+
+    function startTimer() {
+      stopTimer();
+      const wrap = document.getElementById('arena-timer-wrap');
+      if (state.timerLimit <= 0) {
+        wrap.classList.add('hidden');
+        return;
+      }
+      wrap.classList.remove('hidden');
+      state.timerLeft = state.timerLimit;
+      updateTimerUI();
+      state.timerId = setInterval(() => {
+        state.timerLeft--;
+        updateTimerUI();
+        if (state.timerLeft <= 0) {
+          stopTimer();
+          SoundFX.wrong();
+          showToast("⏱️ Waktu habis! Silakan kunci jawaban atau lanjut soal berikutnya.");
+        }
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (state.timerId) {
+        clearInterval(state.timerId);
+        state.timerId = null;
+      }
+    }
+
+    function updateTimerUI() {
+      const pct = Math.max(0, (state.timerLeft / state.timerLimit) * 100);
+      const bar = document.getElementById('arena-timer-bar');
+      bar.style.width = `${pct}%`;
+      bar.className = `h-full transition-all duration-500 ${state.timerLeft <= 10 ? 'bg-rose-500' : 'bg-emerald-500'}`;
+      document.getElementById('arena-timer-text').textContent = `${state.timerLeft}s`;
+    }
+
+    function showPodium() {
+      stopTimer();
+      SoundFX.fanfare();
+      document.getElementById('view-arena').classList.add('hidden');
+      document.getElementById('view-podium').classList.remove('hidden');
+
+      const ranked = [...state.teams].sort((a, b) => b.score - a.score || b.correct - a.correct);
+      const podiumOrder = [ranked[1], ranked[0], ranked[2]];
+      const heights = ['h-32 sm:h-40', 'h-44 sm:h-52', 'h-24 sm:h-32'];
+      const ranks = [2, 1, 3];
+      const medals = ['🥈', '🥇', '🥉'];
+
+      document.getElementById('podium-stage').innerHTML = podiumOrder.map((t, i) => `
+        <div class="flex flex-col items-center">
+          <div class="text-3xl sm:text-4xl mb-1">${medals[i]}</div>
+          <div class="font-game text-sm sm:text-lg text-white truncate max-w-full px-1">${t ? t.name : '-'}</div>
+          <div class="font-mono font-extrabold text-amber-300 text-xs sm:text-base mb-2">${t ? t.score : 0} Poin</div>
+          <div class="w-full ${heights[i]} rounded-t-3xl bg-gradient-to-t from-amber-500 to-amber-300 text-slate-950 font-game text-2xl sm:text-4xl flex items-center justify-center shadow-xl">
+            #${ranks[i]}
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('podium-stats-body').innerHTML = ranked.map((t, i) => `
+        <tr>
+          <td class="py-2.5 px-3 font-mono font-bold">#${i + 1}</td>
+          <td class="py-2.5 px-3 font-bold">${t.name}</td>
+          <td class="py-2.5 px-3 text-center text-emerald-300 font-bold">${t.correct}</td>
+          <td class="py-2.5 px-3 text-center text-rose-300 font-bold">${t.wrong}</td>
+          <td class="py-2.5 px-3 text-right font-mono font-extrabold text-amber-300">${t.score}</td>
+        </tr>
+      `).join('');
+    }
+
+    /* ============================================================================
+       6. EXPORT & TOAST UTILITIES
+       ============================================================================ */
+    function showToast(msg) {
+      const el = document.getElementById('toast-msg');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function exportHTMLApp() {
+      if (isParticipantMode) return;
+      const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Arena_LCC_Numerasi.html';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('⬇ File aplikasi mandiri berhasil diunduh!');
+    }
+
+    function exportQuestionBank() {
+      if (isParticipantMode) return;
+      let lines = [
+        'BANK SOAL LOMBA CERDAS CERMAT NUMERASI (35 SOAL LENGKAP)',
+        'Cakupan: Bilangan Bulat, Aljabar, Geometri, dan Statistika Sehari-hari',
+        '====================================================================\n',
+        '--- PUTARAN 1: SESI PENYISIHAN (10 SOAL PILIHAN GANDA) ---\n'
+      ];
+      QUESTION_BANK.penyisihan.forEach(q => {
+        lines.push(`${q.id}. [${q.topic}] ${q.context ? q.context + ' ' : ''}${q.prompt}`);
+        q.options.forEach((o, i) => lines.push(`   ${String.fromCharCode(65 + i)}. ${o}`));
+        lines.push(`   Kunci: ${q.keyText} | Pembahasan: ${q.explanation}\n`);
+      });
+      lines.push('\n--- PUTARAN 2: SESI FINAL (15 SOAL WAJIB + 10 SOAL REBUTAN) ---\n');
+      QUESTION_BANK.final.forEach(q => {
+        lines.push(`${q.id}. [${q.topic} - ${q.type}] ${q.context ? q.context + ' ' : ''}${q.prompt}`);
+        if (q.options) q.options.forEach((o, i) => lines.push(`   ${String.fromCharCode(65 + i)}. ${o}`));
+        if (q.statements) q.statements.forEach((s, i) => lines.push(`   (${i + 1}) ${s}`));
+        lines.push(`   Kunci: ${q.keyText} | Pembahasan: ${q.explanation}\n`);
+      });
+      const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Naskah_35_Soal_LCC_Numerasi.txt';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('📄 Naskah 35 soal & kunci jawaban berhasil diekspor!');
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (document.getElementById('view-arena').classList.contains('hidden')) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+      if (e.key === '1') selectTeamForBuzzer(0);
+      if (e.key === '2') selectTeamForBuzzer(1);
+      if (e.key === '3') selectTeamForBuzzer(2);
+    });
+
+    window.onload = function() {
+      updateTeamInputs();
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const joinParam = params.get('join');
+        if (joinParam === '1') {
+          openParticipantJoinModal();
+        } else {
+          setRoleUI(false);
+        }
+      } catch (e) {
+        setRoleUI(false);
+      }
+    };
+  </script>
+</body>
+</html>
